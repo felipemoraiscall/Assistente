@@ -37,10 +37,17 @@ class LocalLLM:
     def _url(self, path):
         return self.cfg["ollama_url"].rstrip("/") + path
 
+    def _options(self):
+        opts = {"temperature": 0.2, "num_ctx": 2048}
+        if self.cfg["llm_device"] == "cpu":
+            opts["num_gpu"] = 0      # nenhuma camada na placa de vídeo: roda no processador + RAM
+        elif self.cfg["llm_device"] == "gpu":
+            opts["num_gpu"] = 999    # o máximo que couber na placa de vídeo
+        return opts
+
     def _body(self, messages, **extra):
         return {"model": self.cfg["ollama_model"], "messages": messages,
-                "keep_alive": self.cfg["ollama_keep_alive"],
-                "options": {"temperature": 0.2, "num_ctx": 2048}, **extra}
+                "keep_alive": self.cfg["ollama_keep_alive"], "options": self._options(), **extra}
 
     def available(self) -> bool:
         if not self.cfg["use_ollama"]:
@@ -77,7 +84,8 @@ class LocalLLM:
             return
         try:
             requests.post(self._url("/api/generate"), timeout=20,
-                          json={"model": self.cfg["ollama_model"], "keep_alive": self.cfg["ollama_keep_alive"]})
+                          json={"model": self.cfg["ollama_model"], "keep_alive": self.cfg["ollama_keep_alive"],
+                                "options": self._options()})
         except Exception:
             pass
 

@@ -41,6 +41,7 @@ DEFAULTS = {
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "qwen2.5:3b",
     "use_ollama": True,
+    "llm_device": "auto",          # auto | gpu | cpu (cpu = só processador e memória RAM)
     "ollama_keep_alive": "60m",    # mantém o modelo carregado (resposta mais rápida)
     "ack_tasks": True,             # responde na hora "Beleza, mandei pro Claude..."
     "local_chat": True,            # perguntas simples o modelo local responde sozinho

@@ -11,7 +11,8 @@ import updater
 from config import HOOK_PORT, app_dir
 
 EDITABLE = {"sensitivity", "silence_ms", "ack_tasks", "local_chat", "read_mode", "send_mode", "voice",
-            "speech_rate", "beeps", "summarize_long", "speak_notifications", "auto_update", "ollama_model"}
+            "speech_rate", "beeps", "summarize_long", "speak_notifications", "auto_update", "ollama_model",
+            "whisper_device", "llm_device"}
 
 
 class Panel:
@@ -50,7 +51,12 @@ class Panel:
             key, value = body.get("key"), body.get("value")
             if key not in EDITABLE:
                 return 400, "application/json", b'{"erro":"chave"}'
+            changed = self.cfg[key] != value
             self.cfg[key] = value
+            if key == "whisper_device" and changed:
+                threading.Thread(target=self.a.reload_stt, daemon=True).start()
+            if key == "llm_device" and changed:
+                threading.Thread(target=self.a.llm.warm, daemon=True).start()
             return self._json({"ok": True})
         if method == "POST" and path == "/api/action":
             return self._json(self.action(body.get("action"), body))

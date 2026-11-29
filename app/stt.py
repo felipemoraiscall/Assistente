@@ -121,6 +121,14 @@ class Transcriber:
             self.progress(f"baixando transcrição ({name}) {pct}% de ~{total} MB")
         self.progress(None)
 
+    def reload(self):
+        """Troca GPU/CPU: descarta os modelos e carrega de novo."""
+        with self.lock:
+            self._models.clear()
+            self.gpu_reason = ""
+            self.device = self._pick_device()
+            self.warmup()
+
     def warmup(self):
         self._model(self.cfg["whisper_wake_model"])
         self._model(self.cfg["whisper_model"])

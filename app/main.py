@@ -143,6 +143,11 @@ def main():
         cfg["speech_rate"] = round(min(1.8, max(0.6, float(cfg["speech_rate"]) + delta)), 2)
         a.speak(f"Velocidade {cfg['speech_rate']}.")
 
+    def set_device(value):
+        if cfg["whisper_device"] != value:
+            cfg["whisper_device"] = value
+            threading.Thread(target=a.reload_stt, daemon=True).start()
+
     def toggle_autostart(icon_, item):
         autostart.set_enabled(not autostart.is_enabled())
 
@@ -211,6 +216,13 @@ def main():
         pystray.MenuItem("Respondo perguntas simples sozinho (modelo local)",
                          lambda i, it: cfg.__setitem__("local_chat", not cfg["local_chat"]),
                          checked=lambda item: cfg["local_chat"]),
+        pystray.MenuItem("Processar a voz em", pystray.Menu(
+            *[pystray.MenuItem(lbl, (lambda v: (lambda i, it: set_device(v)))(val),
+                               checked=is_cfg("whisper_device", val), radio=True)
+              for val, lbl in (("auto", "Automático"), ("cuda", "Placa de vídeo (GPU)"), ("cpu", "Processador (CPU + RAM)"))])),
+        pystray.MenuItem("Modelo local em", pystray.Menu(
+            *[pystray.MenuItem(lbl, set_cfg("llm_device", val), checked=is_cfg("llm_device", val), radio=True)
+              for val, lbl in (("auto", "Automático"), ("gpu", "Placa de vídeo (GPU)"), ("cpu", "Processador (CPU + RAM)"))])),
         pystray.MenuItem("Ler respostas", pystray.Menu(
             pystray.MenuItem("Só de comandos por voz", set_cfg("read_mode", "voz"),
                              checked=is_cfg("read_mode", "voz"), radio=True),

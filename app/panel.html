@@ -208,6 +208,9 @@ dl.sys dd { margin: 0; overflow-wrap: anywhere }
 
       <section class="card">
         <h2>Sistema</h2>
+        <div class="row"><span>Transcrição da voz</span><div class="seg" data-key="whisper_device" data-opts='[["auto","Automático"],["cuda","Placa de vídeo"],["cpu","Processador"]]'></div></div>
+        <div class="row"><span>Modelo local (respostas)</span><div class="seg" data-key="llm_device" data-opts='[["auto","Automático"],["gpu","Placa de vídeo"],["cpu","Processador"]]'></div></div>
+        <p class="hint">Placa de vídeo é mais rápido. Processador usa a memória RAM e deixa a placa livre para jogos e outros programas.</p>
         <dl class="sys">
           <dt>Transcrição</dt><dd id="sysDev">—</dd>
           <dt>Modelo local</dt><dd id="sysLlm">—</dd>
@@ -248,7 +251,7 @@ dl.sys dd { margin: 0; overflow-wrap: anywhere }
     llm: { ok: true, model: "qwen2.5:3b", status: "" }, hooks: true,
     config: { mic_enabled: true, sensitivity: "media", silence_ms: 700, read_mode: "voz", send_mode: "desktop",
       local_chat: true, ack_tasks: true, summarize_long: true, beeps: true, auto_update: true,
-      voice: "piper:pt_BR-faber-medium", speech_rate: 1.0 },
+      voice: "piper:pt_BR-faber-medium", speech_rate: 1.0, whisper_device: "auto", llm_device: "auto" },
     voices: [
       { id: "piper:pt_BR-faber-medium", label: "Piper · Faber (masculina, natural)" },
       { id: "piper:pt_BR-cadu-medium", label: "Piper · Cadu (masculina)" },

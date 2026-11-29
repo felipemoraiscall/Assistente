@@ -74,6 +74,23 @@ class Assistant:
         if self.cfg["read_mode"] != "nunca":
             self.speak("Claudinho pronto.")
 
+    def reload_stt(self):
+        prev = self.state
+        self.on_state("carregando")
+        try:
+            self.stt.reload()
+            where = "na placa de vídeo" if self.stt.device == "cuda" else "no processador"
+            msg = f"Transcrição agora {where}."
+            if self.cfg["whisper_device"] == "cuda" and self.stt.device != "cuda":
+                msg = f"Não deu para usar a placa de vídeo: {self.stt.gpu_reason}"
+            self.notify(msg)
+            self.event("aviso", msg)
+        except Exception as e:
+            log.exception("Recarregar transcrição")
+            self.notify(f"Erro ao trocar: {e}")
+        self.on_state(prev if prev not in ("carregando",) else "ouvindo")
+        self._idle_state()
+
     def _prefetch_voice(self):
         vid = self.cfg["voice"].split(":", 1)[-1]
         if self.cfg["voice"].startswith("piper:") and vid in PIPER_VOICES and not voice_path(vid):
