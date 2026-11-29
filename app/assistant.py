@@ -264,17 +264,27 @@ class Assistant:
             log.warning("Conversa local falhou (%s); mandando pro Claude", e)
             self.dispatch(text)
 
-    def _hear(self, timeout=8.0) -> str:
+    def _hear(self, timeout=10.0, beep_first=True) -> str:
+        """Espera uma resposta (ex.: depois de perguntar "É comigo?")."""
         self.listener.flush()
+        if beep_first:
+            self._beep("listen")          # sinal de "pode falar"
+            self.listener.flush()
         self.on_state("ouvindo")
-        seg = self.listener.next_segment(timeout)
+        self.listener.lenient.set()       # "sim"/"não" são curtos: detecção mais sensível
+        try:
+            seg = self.listener.next_segment(timeout)
+        finally:
+            self.listener.lenient.clear()
         if seg is None:
+            log.info("Não ouvi resposta em %.0f s", timeout)
             return ""
         self.on_state("processando")
-        return self.stt.transcribe(seg, accurate=True)
+        text = self.stt.transcribe(seg, accurate=True)
+        log.info("Resposta ouvida: %r", text)
+        return text
 
     def _listen_command(self):
-        self._beep("listen")
         cmd = self._hear()
         if cmd:
             r = self._analyze(cmd)
@@ -286,20 +296,22 @@ class Assistant:
     def _confirm(self, cmd: str):
         if not cmd:
             self.speak("Oi? É comigo?")
-            if wake.yes_no(self._hear(6)) == "sim":
+            if wake.yes_no(self._hear()) == "sim":
                 return self._listen_command()
             return self._idle_state()
         self.event("aviso", f"Fiquei na dúvida e perguntei: {cmd}?")
         self.speak(f"É comigo? Você disse: {cmd}?")
-        ans = self._hear(7)
+        ans = self._hear()
         yn = wake.yes_no(ans)
         log.info("Confirmação: %r -> %s", ans, yn)
         if yn == "sim":
             self.act(cmd)
         elif yn == "nao":
             self.speak("Tá bom.")
-        else:
+        elif ans:
             self.speak("Não entendi. Deixei pra lá.")
+        else:
+            self.speak("Não ouvi resposta. Deixei pra lá.")
 
     # ------------------------------------------------------------ envio
     def dispatch(self, cmd: str, ack: str | None = None):

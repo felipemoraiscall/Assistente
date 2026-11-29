@@ -117,3 +117,10 @@ def test_tarefa_ou_conversa():
     assert wake.looks_like_task("roda os testes") is True
     assert wake.looks_like_task("qual a capital da Austrália?") is None
     assert wake.looks_like_task("tudo bem?") is False
+
+
+def test_respostas_curtas():
+    assert wake.yes_no("É.") == "sim"
+    assert wake.yes_no("É comigo sim") == "sim"
+    assert wake.yes_no("Bora.") == "sim"
+    assert wake.yes_no("Não é não") == "nao"

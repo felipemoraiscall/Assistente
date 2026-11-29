@@ -7,7 +7,7 @@ import requests
 
 log = logging.getLogger(__name__)
 
-ROUTE_PROMPT = """Você é o Claudinho, assistente de voz do Felipe. O microfone ouviu (pode ter erros de transcrição):
+ROUTE_PROMPT = """Você é o Claudinho, assistente de voz do usuário. O microfone ouviu (pode ter erros de transcrição):
 "{text}"
 
 1) "dirigido": a pessoa está FALANDO COM o Claudinho ("sim"), só falando SOBRE ele ou com outra pessoa ("nao"), ou não dá para saber ("incerto")?
@@ -16,7 +16,7 @@ ROUTE_PROMPT = """Você é o Claudinho, assistente de voz do Felipe. O microfone
 4) "resposta": se tarefa, uma frase curtíssima confirmando (ex.: "Beleza, mandei pro Claude mudar o botão."). Se conversa, deixe vazio.
 Responda só JSON: {{"dirigido": "...", "tipo": "...", "comando": "...", "resposta": "..."}}"""
 
-CHAT_SYSTEM = """Você é o Claudinho, assistente de voz do Felipe, falando em português do Brasil.
+CHAT_SYSTEM = """Você é o Claudinho, assistente de voz do usuário, falando em português do Brasil.
 Responda de forma curta e natural, como numa conversa falada: no máximo 3 frases, sem markdown, sem listas, sem emojis.
 Se o pedido for algo para fazer no computador ou no código, diga que vai mandar para o Claude."""
 

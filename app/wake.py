@@ -12,7 +12,8 @@ from rapidfuzz import fuzz
 THRESHOLDS = {"baixa": 90, "media": 82, "alta": 74}
 DOUBT_MARGIN = 14
 INTERJECTIONS = {"ei", "oi", "o", "ola", "hey", "hei", "ai", "eai", "eae", "uai", "psiu", "alo", "fala", "opa", "olha", "bom", "dia", "tarde", "noite"}
-YES = {"sim", "pode", "isso", "manda", "claro", "envia", "beleza", "exato", "certo", "uhum", "aham", "positivo", "ok", "okay", "pode mandar", "com certeza"}
+YES = {"sim", "pode", "isso", "manda", "claro", "envia", "beleza", "exato", "certo", "uhum", "aham", "positivo", "ok", "okay",
+       "bora", "vai", "simbora", "correto", "comigo", "pode mandar", "com certeza", "e sim", "e isso"}
 LEAD_FILLERS = {"ei", "oi", "o", "e", "ai", "eai", "eae", "uai", "hey", "hei", "psiu", "alo", "opa"}
 # nomes reais parecidos: nunca contam como certeza, viram "dúvida"
 LOOKALIKES = {"claudio", "claudia", "claude", "cloud", "clauder", "claudinei", "claudete"}
@@ -123,6 +124,8 @@ def yes_no(text: str) -> str | None:
     if any(w in NO for w in norm):
         return "nao"
     if any(w in YES for w in norm) or any(p in joined for p in YES if " " in p):
+        return "sim"
+    if (text or "").strip().lower().startswith("é"):  # "É." / "É, manda"
         return "sim"
     return None
 

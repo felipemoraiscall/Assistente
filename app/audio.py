@@ -29,6 +29,7 @@ class Listener:
         self._thread = None
         self._running = False
         self.paused = threading.Event()   # setado = descarta áudio (ex.: enquanto fala)
+        self.lenient = threading.Event()  # setado = esperando resposta curta ("sim"): detecção mais sensível
         self.level = 0.0
 
     # ---- controle
@@ -78,7 +79,8 @@ class Listener:
             pass
 
     def _loop(self):
-        vad = webrtcvad.Vad(int(self.cfg["vad_aggressiveness"]))
+        vad_normal = webrtcvad.Vad(int(self.cfg["vad_aggressiveness"]))
+        vad_soft = webrtcvad.Vad(1)
         pre = collections.deque(maxlen=10)        # 300 ms antes da fala
         window = collections.deque(maxlen=10)     # decide início
         voiced: list[bytes] = []
@@ -91,11 +93,12 @@ class Listener:
                 continue
             if len(f) != FRAME * 2:
                 continue
-            is_sp = vad.is_speech(f, SR)
+            soft = self.lenient.is_set()
+            is_sp = (vad_soft if soft else vad_normal).is_speech(f, SR)
             if not in_speech:
                 pre.append(f)
                 window.append(is_sp)
-                if len(window) == window.maxlen and sum(window) >= 7:
+                if len(window) == window.maxlen and sum(window) >= (4 if soft else 7):
                     in_speech = True
                     voiced = list(pre)
                     silence = 0
