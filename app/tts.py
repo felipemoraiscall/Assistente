@@ -1,0 +1,155 @@
+"""Voz: Piper (offline, vozes pt-BR baixadas sob demanda) ou vozes do Windows (SAPI)."""
+import logging
+import threading
+import urllib.request
+import wave
+from pathlib import Path
+
+import numpy as np
+import sounddevice as sd
+
+from config import models_dir
+
+log = logging.getLogger(__name__)
+
+HF = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+PIPER_VOICES = {
+    # id: (caminho no repositório, descrição)
+    "pt_BR-faber-medium": ("pt/pt_BR/faber/medium", "Faber (masculina, natural)"),
+    "pt_BR-cadu-medium": ("pt/pt_BR/cadu/medium", "Cadu (masculina)"),
+    "pt_BR-jeff-medium": ("pt/pt_BR/jeff/medium", "Jeff (masculina)"),
+    "pt_BR-edresson-low": ("pt/pt_BR/edresson/low", "Edresson (masculina, leve)"),
+    "pt_PT-tugao-medium": ("pt/pt_PT/tugão/medium", "Tugão (português de Portugal)"),
+}
+SAMPLE = "Oi, eu sou o Claudinho. Essa é a minha voz."
+
+
+def piper_dir() -> Path:
+    d = models_dir() / "piper"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def download_piper(voice_id: str) -> Path:
+    sub, _ = PIPER_VOICES[voice_id]
+    onnx = piper_dir() / f"{voice_id}.onnx"
+    for suffix in (".onnx", ".onnx.json"):
+        dest = piper_dir() / f"{voice_id}{suffix}"
+        if dest.exists() and dest.stat().st_size > 0:
+            continue
+        url = f"{HF}/{urllib.request.quote(sub)}/{urllib.request.quote(voice_id)}{suffix}?download=true"
+        log.info("Baixando voz %s", url)
+        tmp = dest.with_suffix(dest.suffix + ".part")
+        urllib.request.urlretrieve(url, tmp)
+        tmp.replace(dest)
+    return onnx
+
+
+def list_voices() -> list[tuple[str, str]]:
+    """[(id, rótulo)] — Piper + vozes instaladas no Windows."""
+    out = []
+    for vid, (_, desc) in PIPER_VOICES.items():
+        mark = "" if (piper_dir() / f"{vid}.onnx").exists() else " (baixa ao escolher)"
+        out.append((f"piper:{vid}", f"Piper · {desc}{mark}"))
+    for token_id, name in _sapi_voices():
+        out.append((f"sapi:{token_id}", f"Windows · {name}"))
+    return out
+
+
+def _sapi_voices():
+    try:
+        import win32com.client
+        sp = win32com.client.Dispatch("SAPI.SpVoice")
+        return [(v.Id, v.GetDescription()) for v in sp.GetVoices()]
+    except Exception:
+        return []
+
+
+class Speaker:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self._piper = {}
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self.speaking = threading.Event()
+
+    def stop(self):
+        self._stop.set()
+        try:
+            sd.stop()
+        except Exception:
+            pass
+
+    def say(self, text: str, voice: str | None = None):
+        """Fala bloqueando até terminar (ou até stop())."""
+        voice = voice or self.cfg["voice"]
+        if not text.strip():
+            return
+        with self._lock:
+            self._stop.clear()
+            self.speaking.set()
+            try:
+                if voice.startswith("sapi:"):
+                    self._say_sapi(text, voice[5:])
+                else:
+                    self._say_piper(text, voice.split(":", 1)[-1])
+            except Exception as e:
+                log.exception("Falha ao falar com %s: %s", voice, e)
+                sapi = [t for t, n in _sapi_voices() if "portug" in n.lower() or "brazil" in n.lower()]
+                if sapi and not voice.startswith("sapi:"):
+                    self._say_sapi(text, sapi[0])  # voz do Windows como reserva
+            finally:
+                self.speaking.clear()
+
+    # ---- Piper
+    def _load_piper(self, vid):
+        if vid not in self._piper:
+            from piper import PiperVoice
+            self._piper[vid] = PiperVoice.load(str(download_piper(vid)))
+        return self._piper[vid]
+
+    def _synth_piper(self, voice, text):
+        rate = float(self.cfg["speech_rate"] or 1.0)
+        try:  # piper-tts >= 1.3
+            from piper import SynthesisConfig
+            chunks = list(voice.synthesize(text, syn_config=SynthesisConfig(length_scale=1.0 / rate)))
+            audio = np.concatenate([c.audio_int16_array for c in chunks])
+            return audio, chunks[0].sample_rate
+        except ImportError:  # piper-tts 1.2
+            import io
+            buf = io.BytesIO()
+            with wave.open(buf, "wb") as wf:
+                voice.synthesize(text, wf, length_scale=1.0 / rate)
+            buf.seek(0)
+            with wave.open(buf, "rb") as wf:
+                return np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16), wf.getframerate()
+
+    def _say_piper(self, text, vid):
+        voice = self._load_piper(vid)
+        # frase a frase: começa a falar rápido e permite interromper
+        import re
+        for sent in [s for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]:
+            if self._stop.is_set():
+                break
+            audio, sr = self._synth_piper(voice, sent)
+            sd.play(audio, sr)
+            sd.wait()
+
+    # ---- SAPI
+    def _say_sapi(self, text, token_id):
+        import pythoncom
+        import win32com.client
+        pythoncom.CoInitialize()
+        try:
+            sp = win32com.client.Dispatch("SAPI.SpVoice")
+            for v in sp.GetVoices():
+                if v.Id == token_id:
+                    sp.Voice = v
+            sp.Rate = int(round((float(self.cfg["speech_rate"] or 1.0) - 1.0) * 10))
+            sp.Speak(text, 1)  # assíncrono
+            while not sp.WaitUntilDone(100):
+                if self._stop.is_set():
+                    sp.Speak("", 3)  # purge
+                    break
+        finally:
+            pythoncom.CoUninitialize()

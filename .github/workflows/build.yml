@@ -1,0 +1,25 @@
+name: Build Claudinho
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        variant: [cpu, gpu]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Inno Setup
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build
+        run: |
+          if ("${{ matrix.variant }}" -eq "gpu") { ./build.ps1 -Gpu } else { ./build.ps1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Claudinho-Setup-${{ matrix.variant }}
+          path: Output/Claudinho-Setup.exe
