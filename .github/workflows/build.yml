@@ -1,10 +1,54 @@
 name: Build Claudinho
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      installers:
+        description: "Gerar instaladores completos também"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
 
 jobs:
-  build:
+  # Atualização leve: só o código (o app baixa sozinho)
+  code:
+    runs-on: ubuntu-latest
+    outputs:
+      base_changed: ${{ steps.diff.outputs.base_changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Testes
+        run: |
+          pip install -q rapidfuzz pytest
+          python -m pytest -q tests
+      - name: Precisa de instalador novo?
+        id: diff
+        run: |
+          if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qE '^(requirements.*\.txt|launcher\.py|build\.ps1|installer\.iss|assets/)'; then
+            echo "base_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "base_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publicar código
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(cat app/VERSION)
+          BASE=$(grep -oP '^BASE_VERSION = \K\d+' launcher.py)
+          (cd app && zip -qr ../claudinho-code.zip . -x '__pycache__/*')
+          echo "{\"version\": \"$VERSION\", \"min_base\": $BASE}" > version.json
+          gh release view code-latest >/dev/null 2>&1 || gh release create code-latest --title "Atualização de código" --notes "Usado pela atualização automática do Claudinho." --prerelease
+          gh release upload code-latest claudinho-code.zip version.json --clobber
+          gh release view instalador >/dev/null 2>&1 || gh release create instalador --title "Claudinho - instalador" --notes "Baixe Claudinho-Setup-gpu.exe (placa NVIDIA) ou Claudinho-Setup-cpu.exe." --latest
+
+  installers:
+    needs: code
+    if: needs.code.outputs.base_changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.installers)
     runs-on: windows-latest
     strategy:
       matrix:
@@ -19,7 +63,9 @@ jobs:
       - name: Build
         run: |
           if ("${{ matrix.variant }}" -eq "gpu") { ./build.ps1 -Gpu } else { ./build.ps1 }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Claudinho-Setup-${{ matrix.variant }}
-          path: Output/Claudinho-Setup.exe
+      - name: Publicar instalador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Copy-Item Output/Claudinho-Setup.exe "Claudinho-Setup-${{ matrix.variant }}.exe"
+          gh release upload instalador "Claudinho-Setup-${{ matrix.variant }}.exe" --clobber

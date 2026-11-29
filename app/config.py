@@ -27,8 +27,8 @@ DEFAULTS = {
     "mic_enabled": True,
     "mic_device": None,            # None = microfone padrão do Windows
     "sensitivity": "media",        # baixa | media | alta
-    "silence_ms": 900,             # silêncio que encerra uma fala
-    "vad_aggressiveness": 2,       # 0..3 (webrtcvad)
+    "silence_ms": 700,             # silêncio que encerra uma fala (curto 500 / normal 700 / longo 1100)
+    "vad_aggressiveness": 3,       # 0..3 (webrtcvad)
     # Palavra de ativação
     "wake_word": "claudinho",
     "wake_variants": ["claudinho", "claudino", "cloudinho", "clodinho", "claudim", "claudiño"],
@@ -41,6 +41,9 @@ DEFAULTS = {
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "qwen2.5:3b",
     "use_ollama": True,
+    "ollama_keep_alive": "60m",    # mantém o modelo carregado (resposta mais rápida)
+    "ack_tasks": True,             # responde na hora "Beleza, mandei pro Claude..."
+    "local_chat": True,            # perguntas simples o modelo local responde sozinho
     # Envio
     "send_mode": "desktop",        # desktop | cli
     "desktop_process": "claude.exe",
@@ -56,6 +59,7 @@ DEFAULTS = {
     "summarize_long": True,
     "speak_notifications": True,
     "beeps": True,
+    "auto_update": True,
 }
 
 
@@ -66,7 +70,11 @@ class Config:
         self.data = dict(DEFAULTS)
         if self.path.exists():
             try:
-                self.data.update(json.loads(self.path.read_text(encoding="utf-8")))
+                saved = json.loads(self.path.read_text(encoding="utf-8"))
+                if "_v" not in saved:  # 1.0 gravava tudo; mantém só o que a pessoa escolhe na bandeja
+                    keep = ("voice", "sensitivity", "read_mode", "send_mode", "mic_enabled", "speech_rate")
+                    saved = {k: v for k, v in saved.items() if k in keep}
+                self.data.update(saved)
             except Exception:
                 pass
         self.save()
@@ -82,5 +90,8 @@ class Config:
     def save(self):
         with self._lock:
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
+            # grava só o que difere do padrão: novos padrões chegam com as atualizações
+            diff = {k: v for k, v in self.data.items() if DEFAULTS.get(k, object()) != v}
+            diff["_v"] = 2
+            tmp.write_text(json.dumps(diff, indent=2, ensure_ascii=False), encoding="utf-8")
             tmp.replace(self.path)

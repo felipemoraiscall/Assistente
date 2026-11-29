@@ -4,3 +4,4 @@ dist/
 Output/
 __pycache__/
 *.spec
+voices/

@@ -22,6 +22,8 @@ class Listener:
     def __init__(self, cfg):
         self.cfg = cfg
         self.segments: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=20)
+        # fala ainda em andamento (a cada ~1,2 s): permite transcrever enquanto você fala
+        self.partials: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=1)
         self._frames: "queue.Queue[bytes]" = queue.Queue(maxsize=500)
         self._stream = None
         self._thread = None
@@ -53,7 +55,7 @@ class Listener:
         log.info("Microfone desligado")
 
     def flush(self):
-        for q in (self._frames, self.segments):
+        for q in (self._frames, self.segments, self.partials):
             while not q.empty():
                 try:
                     q.get_nowait()
@@ -101,17 +103,33 @@ class Listener:
             else:
                 voiced.append(f)
                 silence = 0 if is_sp else silence + FRAME_MS
-                too_long = len(voiced) * FRAME_MS > 25000
+                if len(voiced) % 40 == 0 and silence < 300:  # ~1,2 s
+                    self._put_latest(self.partials, self._to_float(voiced))
+                too_long = len(voiced) * FRAME_MS > 15000
                 if silence >= int(self.cfg["silence_ms"]) or too_long:
                     in_speech = False
                     pre.clear()
                     if len(voiced) * FRAME_MS >= 400:
-                        audio = np.frombuffer(b"".join(voiced), dtype=np.int16).astype(np.float32) / 32768.0
                         try:
-                            self.segments.put_nowait(audio)
+                            self.segments.put_nowait(self._to_float(voiced))
                         except queue.Full:
                             pass
                     voiced = []
+
+    @staticmethod
+    def _to_float(frames):
+        return np.frombuffer(b"".join(frames), dtype=np.int16).astype(np.float32) / 32768.0
+
+    @staticmethod
+    def _put_latest(q, item):
+        try:
+            q.get_nowait()
+        except queue.Empty:
+            pass
+        try:
+            q.put_nowait(item)
+        except queue.Full:
+            pass
 
 
 def beep(freq=880, ms=120, volume=0.25):

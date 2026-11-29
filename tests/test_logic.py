@@ -102,3 +102,18 @@ def test_hooks(tmp_path):
 def test_artigo_vs_chamado():
     assert a("o Claudinho viu isso?").action == "ambiguous"
     assert a("Ô Claudinho, abre o navegador").action == "send"
+
+
+def test_casos_do_log():
+    r = a("E aí Claudinho? Caldeinho? Fala comigo? E aí Claudinho? Caldeinho? Fala comigo.")
+    assert r.action == "send" and r.command == "Fala comigo", r
+    r = a("Ei, Claudinho Ei, Claudinho Claudinho? Fala comigo")
+    assert r.action == "send" and r.command == "Fala comigo", r
+    assert a("Uai, Claudinho! Abre o terminal").action == "send"
+
+
+def test_tarefa_ou_conversa():
+    assert wake.looks_like_task("muda a cor do botão de login") is True
+    assert wake.looks_like_task("roda os testes") is True
+    assert wake.looks_like_task("qual a capital da Austrália?") is None
+    assert wake.looks_like_task("tudo bem?") is False

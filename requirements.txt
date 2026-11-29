@@ -10,3 +10,4 @@ Pillow>=10
 pyperclip>=1.9
 psutil>=5.9
 pywin32>=306; sys_platform == "win32"
+hf_xet>=1.1

@@ -10,10 +10,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pystray  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
+import time  # noqa: E402
+
 import autostart  # noqa: E402
 import claude_hook  # noqa: E402
 import hook_server  # noqa: E402
 import tts  # noqa: E402
+import updater  # noqa: E402
 from assistant import Assistant  # noqa: E402
 from config import Config, app_dir  # noqa: E402
 
@@ -49,25 +52,50 @@ def main():
     setup_logging()
     log = logging.getLogger("claudinho")
     cfg = Config()
+    log.info("Claudinho %s (base %s) em %s", updater.current_version(), updater.base_version(),
+             os.path.dirname(os.path.abspath(__file__)))
     icon = pystray.Icon("Claudinho", make_icon(COLORS["carregando"]), "Claudinho")
+    ui = {"state": "carregando", "progress": None}
+
+    def refresh_title():
+        extra = ui["progress"] or LABELS.get(ui["state"], ui["state"])
+        icon.title = f"Claudinho — {extra}"[:127]
 
     def on_state(state):
+        ui["state"] = state
         icon.icon = make_icon(COLORS.get(state, COLORS["erro"]))
-        icon.title = f"Claudinho — {LABELS.get(state, state)}"
+        refresh_title()
 
     def notify(msg):
+        log.info("Aviso: %s", msg)
         try:
             icon.notify(msg, "Claudinho")
         except Exception:
             pass
 
-    a = Assistant(cfg, on_state, notify)
+    def on_progress(text):
+        was = ui["progress"]
+        ui["progress"] = text
+        if text and not was:
+            what = text.rsplit(" ", 4)[0] if "%" in text else text  # "baixando voz Faber"
+            notify(f"{what.capitalize()}… Passe o mouse no ícone para ver a porcentagem.")
+        elif was and not text:
+            notify("Download concluído.")
+        refresh_title()
 
-    try:
-        hook_server.start(a.on_stop, a.on_notify)
-    except OSError:
-        log.error("Porta ocupada: o Claudinho já está aberto.")
-        return
+    a = Assistant(cfg, on_state, notify, on_progress)
+
+    # ao reiniciar após atualização, a instância antiga pode levar uns segundos para fechar
+    for attempt in range(20 if "--restarted" in sys.argv else 1):
+        try:
+            hook_server.start(a.on_stop, a.on_notify)
+            break
+        except OSError:
+            if attempt < 19 and "--restarted" in sys.argv:
+                time.sleep(0.5)
+                continue
+            log.error("Porta ocupada: o Claudinho já está aberto.")
+            return
 
     # instala os hooks do Claude Code na primeira execução
     if not claude_hook.is_installed():
@@ -124,6 +152,31 @@ def main():
         a.shutdown()
         icon.stop()
 
+    def check_update(manual=False):
+        try:
+            info = updater.check()
+            if not info:
+                if manual:
+                    notify(f"Você já está na versão mais nova ({updater.current_version()}).")
+                return
+            msg = updater.install(info)
+            notify(msg)
+            if msg.startswith("Atualizado"):
+                a.shutdown()
+                updater.restart()
+                icon.stop()
+        except Exception as e:
+            log.warning("Atualização falhou: %s", e)
+            if manual:
+                notify(f"Não consegui verificar atualizações: {e}")
+
+    def update_loop():
+        time.sleep(20)
+        while True:
+            if cfg["auto_update"]:
+                check_update()
+            time.sleep(6 * 3600)
+
     menu = pystray.Menu(
         pystray.MenuItem(lambda item: f"Claudinho — {icon.title.split('— ')[-1]}", None, enabled=False),
         pystray.MenuItem("Microfone ligado", lambda i, it: a.set_mic(not cfg["mic_enabled"]),
@@ -138,6 +191,19 @@ def main():
                              checked=is_cfg("sensitivity", "media"), radio=True),
             pystray.MenuItem("Alta (entende mesmo com ruído)", set_cfg("sensitivity", "alta"),
                              checked=is_cfg("sensitivity", "alta"), radio=True))),
+        pystray.MenuItem("Pausa que encerra a frase", pystray.Menu(
+            pystray.MenuItem("Curta (0,5 s, mais rápido)", set_cfg("silence_ms", 500),
+                             checked=is_cfg("silence_ms", 500), radio=True),
+            pystray.MenuItem("Normal (0,7 s)", set_cfg("silence_ms", 700),
+                             checked=is_cfg("silence_ms", 700), radio=True),
+            pystray.MenuItem("Longa (1,1 s, para quem pausa ao falar)", set_cfg("silence_ms", 1100),
+                             checked=is_cfg("silence_ms", 1100), radio=True))),
+        pystray.MenuItem("Respondo rápido antes de mandar pro Claude",
+                         lambda i, it: cfg.__setitem__("ack_tasks", not cfg["ack_tasks"]),
+                         checked=lambda item: cfg["ack_tasks"]),
+        pystray.MenuItem("Respondo perguntas simples sozinho (modelo local)",
+                         lambda i, it: cfg.__setitem__("local_chat", not cfg["local_chat"]),
+                         checked=lambda item: cfg["local_chat"]),
         pystray.MenuItem("Ler respostas", pystray.Menu(
             pystray.MenuItem("Só de comandos por voz", set_cfg("read_mode", "voz"),
                              checked=is_cfg("read_mode", "voz"), radio=True),
@@ -153,6 +219,8 @@ def main():
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Iniciar com o Windows", toggle_autostart, checked=lambda item: autostart.is_enabled()),
         pystray.MenuItem("Reinstalar hooks do Claude Code", install_hooks),
+        pystray.MenuItem(lambda item: f"Procurar atualização (versão {updater.current_version()})",
+                         bg(lambda: check_update(manual=True))),
         pystray.MenuItem("Abrir configurações", lambda i, it: os.startfile(str(cfg.path))),
         pystray.MenuItem("Abrir log", lambda i, it: os.startfile(str(app_dir() / "claudinho.log"))),
         pystray.Menu.SEPARATOR,
@@ -163,6 +231,7 @@ def main():
     def setup(icon_):
         icon_.visible = True
         a.start()
+        threading.Thread(target=update_loop, daemon=True).start()
 
     icon.run(setup=setup)
 

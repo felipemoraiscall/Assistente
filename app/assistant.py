@@ -1,5 +1,6 @@
-"""Cérebro do Claudinho: ouve, decide, envia e lê as respostas."""
+"""Cérebro do Claudinho: ouve, decide, responde/envia e lê as respostas."""
 import logging
+import random
 import threading
 import time
 
@@ -9,22 +10,26 @@ from llm import LocalLLM
 from sender import SendError, send_cli, send_desktop
 from stt import Transcriber
 from textutil import clean_for_speech, from_stop_payload, truncate
-from tts import Speaker
+from tts import PIPER_VOICES, Speaker, download_piper, voice_path
 
 log = logging.getLogger(__name__)
 AWAIT_WINDOW = 30 * 60  # lê respostas até 30 min depois de um comando de voz
+ACKS = ["Beleza, mandei pro Claude.", "Pode deixar, já mandei.", "Feito, mandei pro Claude.", "Certo, enviei."]
 
 
 class Assistant:
-    def __init__(self, cfg, on_state=lambda s: None, notify=lambda msg: None):
+    def __init__(self, cfg, on_state=lambda s: None, notify=lambda msg: None, on_progress=lambda t: None):
         self.cfg = cfg
         self.on_state = on_state
         self.notify = notify
+        self.on_progress = on_progress
         self.listener = Listener(cfg)
-        self.stt = Transcriber(cfg)
+        self.stt = Transcriber(cfg, progress=on_progress)
         self.llm = LocalLLM(cfg)
-        self.speaker = Speaker(cfg)
+        self.speaker = Speaker(cfg, progress=on_progress, on_error=notify)
         self.awaiting_until = 0.0
+        self.early_wake = 0.0      # quando o "Claudinho" foi ouvido no meio da fala
+        self._busy = threading.Event()
         self._running = False
 
     # ------------------------------------------------------------ ciclo
@@ -34,6 +39,7 @@ class Assistant:
 
     def _boot(self):
         self.on_state("carregando")
+        threading.Thread(target=self._prefetch_voice, daemon=True).start()
         try:
             self.stt.warmup()
         except Exception as e:
@@ -41,8 +47,27 @@ class Assistant:
             self.notify(f"Erro ao carregar a transcrição: {e}")
             self.on_state("erro")
             return
+        if self.stt.device == "cpu":
+            log.warning("Transcrição na CPU: %s", self.stt.gpu_reason)
+            self.notify(f"Rodando na CPU (mais lento). Motivo: {self.stt.gpu_reason or 'desconhecido'}")
+        if not self.llm.available():
+            log.info("Modelo local indisponível: %s", self.llm.status)
+            self.notify(f"Modelo local: {self.llm.status}. Sem ele eu pergunto mais vezes se é comigo.")
+        else:
+            threading.Thread(target=self.llm.warm, daemon=True).start()
         self.set_mic(self.cfg["mic_enabled"])
         threading.Thread(target=self._loop, daemon=True, name="worker").start()
+        threading.Thread(target=self._partial_loop, daemon=True, name="partials").start()
+        if self.cfg["read_mode"] != "nunca":
+            self.speak("Claudinho pronto.")
+
+    def _prefetch_voice(self):
+        vid = self.cfg["voice"].split(":", 1)[-1]
+        if self.cfg["voice"].startswith("piper:") and vid in PIPER_VOICES and not voice_path(vid):
+            try:
+                download_piper(vid, self.on_progress)
+            except Exception as e:
+                log.warning("Não baixei a voz %s: %s", vid, e)
 
     def shutdown(self):
         self._running = False
@@ -66,16 +91,29 @@ class Assistant:
         self.on_state("ouvindo" if self.cfg["mic_enabled"] else "desligado")
 
     # ------------------------------------------------------------ fala
-    def speak(self, text: str, voice: str | None = None):
+    def _mute(self):
         self.on_state("falando")
         self.listener.paused.set()          # não ouvir a própria voz
+
+    def _unmute(self):
+        time.sleep(0.25)
+        self.listener.flush()
+        self.listener.paused.clear()
+        self._idle_state()
+
+    def speak(self, text: str, voice: str | None = None):
+        self._mute()
         try:
             self.speaker.say(text, voice)
         finally:
-            time.sleep(0.25)
-            self.listener.flush()
-            self.listener.paused.clear()
-            self._idle_state()
+            self._unmute()
+
+    def speak_stream(self, chunks) -> str:
+        self._mute()
+        try:
+            return self.speaker.say_stream(chunks)
+        finally:
+            self._unmute()
 
     def _beep(self, kind="ok"):
         if self.cfg["beeps"]:
@@ -89,44 +127,110 @@ class Assistant:
             seg = self.listener.next_segment(0.5)
             if seg is None or not self.cfg["mic_enabled"]:
                 continue
+            self._busy.set()
             try:
                 self._handle_segment(seg)
             except Exception:
                 log.exception("Erro processando fala")
                 self._idle_state()
+            finally:
+                self._busy.clear()
+
+    def _partial_loop(self):
+        """Transcreve enquanto você fala: se ouvir "Claudinho", já prepara o modelo local."""
+        while self._running:
+            try:
+                audio = self.listener.partials.get(timeout=0.5)
+            except Exception:
+                continue
+            if self._busy.is_set() or self.listener.paused.is_set() or not self.stt.lock.acquire(timeout=0.05):
+                continue
+            try:
+                text = self.stt._transcribe(audio, accurate=False)
+            except Exception:
+                continue
+            finally:
+                self.stt.lock.release()
+            r = self._analyze(text)
+            if r.action != "ignore" and time.time() - self.early_wake > 10:
+                log.info("Ouvi o nome enquanto você falava: %r", text)
+                self.early_wake = time.time()
+                self.on_state("processando")
+                threading.Thread(target=self.llm.warm, daemon=True).start()
 
     def _analyze(self, text):
         return wake.analyze(text, self.cfg["sensitivity"], self.cfg["wake_variants"])
 
     def _handle_segment(self, seg):
-        text = self.stt.transcribe(seg)
-        r = self._analyze(text)
-        log.info("Ouvi: %r -> %s (%.0f)", text, r.action, r.score)
-        if r.action == "ignore":
-            return
-        self.on_state("processando")
-        if self.cfg["whisper_model"] != self.cfg["whisper_wake_model"]:
-            text2 = self.stt.transcribe(seg, accurate=True)
-            r2 = self._analyze(text2)
-            log.info("Refinado: %r -> %s (%.0f)", text2, r2.action, r2.score)
-            if r2.action == "ignore" and r.action == "ambiguous":
+        early = time.time() - self.early_wake < 20
+        self.early_wake = 0.0
+        two_models = self.cfg["whisper_model"] != self.cfg["whisper_wake_model"]
+        if early and two_models:
+            # já sabemos que tem "Claudinho": pula a passada rápida
+            text = self.stt.transcribe(seg, accurate=True)
+            r = self._analyze(text)
+            log.info("Ouvi (direto): %r -> %s (%.0f)", text, r.action, r.score)
+            if r.action == "ignore":
                 return self._idle_state()
-            if r2.action != "ignore":
-                r = r2
+        else:
+            text = self.stt.transcribe(seg)
+            r = self._analyze(text)
+            log.info("Ouvi: %r -> %s (%.0f)", text, r.action, r.score)
+            if r.action == "ignore":
+                return self._idle_state() if early else None
+            self.on_state("processando")
+            if two_models:
+                text2 = self.stt.transcribe(seg, accurate=True)
+                r2 = self._analyze(text2)
+                log.info("Refinado: %r -> %s (%.0f)", text2, r2.action, r2.score)
+                if r2.action == "ignore" and r.action == "ambiguous":
+                    return self._idle_state()
+                if r2.action != "ignore":
+                    r = r2
 
         if r.action == "send":
-            self.dispatch(r.command)
+            self.act(r.command, r.text)
         elif r.action == "listen_next":
             self._listen_command()
         else:  # ambiguous
-            verdict, cmd = self.llm.classify(r.text)
-            log.info("Ollama: %s / %r", verdict, cmd)
-            if verdict == "sim":
-                self.dispatch(cmd or r.command)
-            elif verdict == "nao":
-                self._idle_state()
-            else:
-                self._confirm(cmd or r.command)
+            route = self.llm.route(r.text)
+            log.info("Modelo local: %s", route)
+            if route["dirigido"] == "nao":
+                return self._idle_state()
+            cmd = route["comando"] or r.command
+            if route["dirigido"] == "incerto":
+                return self._confirm(cmd)
+            self._do_route(route, cmd)
+
+    # ------------------------------------------------------------ decidir: Claude ou conversa local
+    def act(self, cmd: str, raw: str = ""):
+        cmd = cmd.strip()
+        if not cmd:
+            return self._idle_state()
+        guess = wake.looks_like_task(cmd)
+        if guess is True or not self.cfg["local_chat"] or not self.llm.available():
+            return self.dispatch(cmd)
+        if guess is False:
+            return self.converse(cmd)
+        route = self.llm.route(raw or cmd)
+        log.info("Modelo local: %s", route)
+        self._do_route(route, cmd)
+
+    def _do_route(self, route, cmd):
+        if route["tipo"] == "conversa" and self.cfg["local_chat"]:
+            self.converse(cmd)
+        else:
+            self.dispatch(cmd, ack=route.get("resposta") or None)
+
+    def converse(self, text: str):
+        log.info("Conversa local: %r", text)
+        self.on_state("processando")
+        try:
+            said = self.speak_stream(self.llm.chat_stream(text))
+            log.info("Respondi: %r", said)
+        except Exception as e:
+            log.warning("Conversa local falhou (%s); mandando pro Claude", e)
+            self.dispatch(text)
 
     def _hear(self, timeout=8.0) -> str:
         self.listener.flush()
@@ -142,7 +246,7 @@ class Assistant:
         cmd = self._hear()
         if cmd:
             r = self._analyze(cmd)
-            self.dispatch(r.command if r.action == "send" else cmd)
+            self.act(r.command if r.action == "send" else cmd, cmd)
         else:
             self._beep("fail")
             self._idle_state()
@@ -153,24 +257,23 @@ class Assistant:
             if wake.yes_no(self._hear(6)) == "sim":
                 return self._listen_command()
             return self._idle_state()
-        self.speak(f"É comigo? Quer que eu envie: {cmd}?")
+        self.speak(f"É comigo? Você disse: {cmd}?")
         ans = self._hear(7)
         yn = wake.yes_no(ans)
         log.info("Confirmação: %r -> %s", ans, yn)
         if yn == "sim":
-            self.dispatch(cmd)
+            self.act(cmd)
         elif yn == "nao":
-            self.speak("Tá bom, não enviei.")
+            self.speak("Tá bom.")
         else:
-            self.speak("Não entendi. Não enviei nada.")
+            self.speak("Não entendi. Deixei pra lá.")
 
     # ------------------------------------------------------------ envio
-    def dispatch(self, cmd: str):
+    def dispatch(self, cmd: str, ack: str | None = None):
         cmd = cmd.strip()
         if not cmd:
             return self._idle_state()
         log.info("Enviando: %r", cmd)
-        self._beep("ok")
         try:
             if self.cfg["send_mode"] == "cli":
                 self.on_state("processando")
@@ -178,7 +281,10 @@ class Assistant:
             else:
                 send_desktop(cmd, self.cfg)
                 self.awaiting_until = time.time() + AWAIT_WINDOW
-                self.notify(f"Enviado: {cmd}")
+            if self.cfg["ack_tasks"]:
+                self.speak(ack or random.choice(ACKS))
+            else:
+                self._beep("ok")
         except SendError as e:
             self.speak(str(e))
         finally:
@@ -193,7 +299,7 @@ class Assistant:
             log.exception("CLI")
             self.speak(f"Deu erro no Claude: {e}")
 
-    # ------------------------------------------------------------ respostas
+    # ------------------------------------------------------------ respostas do Claude
     def _should_read(self) -> bool:
         mode = self.cfg["read_mode"]
         return mode == "sempre" or (mode == "voz" and time.time() < self.awaiting_until)

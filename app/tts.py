@@ -1,6 +1,9 @@
 """Voz: Piper (offline, vozes pt-BR baixadas sob demanda) ou vozes do Windows (SAPI)."""
 import logging
+import queue
+import re
 import threading
+import time
 import urllib.request
 import wave
 from pathlib import Path
@@ -24,32 +27,64 @@ PIPER_VOICES = {
 SAMPLE = "Oi, eu sou o Claudinho. Essa é a minha voz."
 
 
+def split_sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
+
+
 def piper_dir() -> Path:
     d = models_dir() / "piper"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def download_piper(voice_id: str) -> Path:
-    sub, _ = PIPER_VOICES[voice_id]
-    onnx = piper_dir() / f"{voice_id}.onnx"
-    for suffix in (".onnx", ".onnx.json"):
+def bundled_dir() -> Path:
+    """Vozes que já vêm no instalador."""
+    import sys
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "voices"
+
+
+def voice_path(voice_id: str) -> Path | None:
+    for d in (bundled_dir(), piper_dir()):
+        p = d / f"{voice_id}.onnx"
+        if p.exists() and (d / f"{voice_id}.onnx.json").exists():
+            return p
+    return None
+
+
+def download_piper(voice_id: str, progress=lambda text: None) -> Path:
+    found = voice_path(voice_id)
+    if found:
+        return found
+    sub, desc = PIPER_VOICES[voice_id]
+    name = desc.split(" (")[0]
+    for suffix in (".onnx.json", ".onnx"):
         dest = piper_dir() / f"{voice_id}{suffix}"
         if dest.exists() and dest.stat().st_size > 0:
             continue
         url = f"{HF}/{urllib.request.quote(sub)}/{urllib.request.quote(voice_id)}{suffix}?download=true"
         log.info("Baixando voz %s", url)
         tmp = dest.with_suffix(dest.suffix + ".part")
-        urllib.request.urlretrieve(url, tmp)
+        last = [0.0]
+
+        def hook(blocks, bs, total, _last=last):
+            if total > 1_000_000 and time.time() - _last[0] > 1:
+                _last[0] = time.time()
+                pct = min(99, blocks * bs * 100 // total)
+                progress(f"baixando voz {name} {pct}% de {total // 1_000_000} MB")
+
+        try:
+            urllib.request.urlretrieve(url, tmp, reporthook=hook)
+        finally:
+            progress(None)
         tmp.replace(dest)
-    return onnx
+    return piper_dir() / f"{voice_id}.onnx"
 
 
 def list_voices() -> list[tuple[str, str]]:
     """[(id, rótulo)] — Piper + vozes instaladas no Windows."""
     out = []
     for vid, (_, desc) in PIPER_VOICES.items():
-        mark = "" if (piper_dir() / f"{vid}.onnx").exists() else " (baixa ao escolher)"
+        mark = "" if voice_path(vid) else " (baixa ao escolher)"
         out.append((f"piper:{vid}", f"Piper · {desc}{mark}"))
     for token_id, name in _sapi_voices():
         out.append((f"sapi:{token_id}", f"Windows · {name}"))
@@ -66,8 +101,10 @@ def _sapi_voices():
 
 
 class Speaker:
-    def __init__(self, cfg):
+    def __init__(self, cfg, progress=lambda text: None, on_error=lambda msg: None):
         self.cfg = cfg
+        self.progress = progress
+        self.on_error = on_error
         self._piper = {}
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -80,13 +117,16 @@ class Speaker:
         except Exception:
             pass
 
-    def say(self, text: str, voice: str | None = None):
+    def say(self, text: str, voice: str | None = None, _keep_stop=False):
         """Fala bloqueando até terminar (ou até stop())."""
         voice = voice or self.cfg["voice"]
         if not text.strip():
             return
         with self._lock:
-            self._stop.clear()
+            if not _keep_stop:
+                self._stop.clear()
+            elif self._stop.is_set():
+                return
             self.speaking.set()
             try:
                 if voice.startswith("sapi:"):
@@ -95,6 +135,7 @@ class Speaker:
                     self._say_piper(text, voice.split(":", 1)[-1])
             except Exception as e:
                 log.exception("Falha ao falar com %s: %s", voice, e)
+                self.on_error(f"Não consegui usar a voz escolhida ({e}). Usando a voz do Windows.")
                 sapi = [t for t, n in _sapi_voices() if "portug" in n.lower() or "brazil" in n.lower()]
                 if sapi and not voice.startswith("sapi:"):
                     self._say_sapi(text, sapi[0])  # voz do Windows como reserva
@@ -105,7 +146,7 @@ class Speaker:
     def _load_piper(self, vid):
         if vid not in self._piper:
             from piper import PiperVoice
-            self._piper[vid] = PiperVoice.load(str(download_piper(vid)))
+            self._piper[vid] = PiperVoice.load(str(download_piper(vid, self.progress)))
         return self._piper[vid]
 
     def _synth_piper(self, voice, text):
@@ -127,13 +168,48 @@ class Speaker:
     def _say_piper(self, text, vid):
         voice = self._load_piper(vid)
         # frase a frase: começa a falar rápido e permite interromper
-        import re
-        for sent in [s for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]:
+        for sent in split_sentences(text):
             if self._stop.is_set():
                 break
             audio, sr = self._synth_piper(voice, sent)
             sd.play(audio, sr)
             sd.wait()
+
+    # ---- fala enquanto o texto ainda está sendo gerado (resposta do modelo local)
+    def say_stream(self, chunks, voice: str | None = None, on_text=lambda t: None):
+        """chunks: iterável de pedaços de texto (tokens). Fala cada frase assim que ela fecha."""
+        q: "queue.Queue[str | None]" = queue.Queue()
+
+        def produce():
+            buf = ""
+            try:
+                for c in chunks:
+                    if self._stop.is_set():
+                        break
+                    buf += c
+                    parts = re.split(r"(?<=[.!?])\s+", buf)
+                    for done in parts[:-1]:
+                        if done.strip():
+                            q.put(done.strip())
+                    buf = parts[-1]
+                if buf.strip():
+                    q.put(buf.strip())
+            except Exception as e:
+                log.warning("Geração interrompida: %s", e)
+            finally:
+                q.put(None)
+
+        self._stop.clear()
+        threading.Thread(target=produce, daemon=True).start()
+        spoken = []
+        while True:
+            sent = q.get()
+            if sent is None or self._stop.is_set():
+                break
+            spoken.append(sent)
+            on_text(sent)
+            self.say(sent, voice, _keep_stop=True)
+        return " ".join(spoken)
 
     # ---- SAPI
     def _say_sapi(self, text, token_id):
