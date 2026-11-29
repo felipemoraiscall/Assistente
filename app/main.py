@@ -17,6 +17,8 @@ import claude_hook  # noqa: E402
 import hook_server  # noqa: E402
 import tts  # noqa: E402
 import updater  # noqa: E402
+import webbrowser  # noqa: E402
+from panel import Panel  # noqa: E402
 from assistant import Assistant  # noqa: E402
 from config import Config, app_dir  # noqa: E402
 
@@ -84,11 +86,13 @@ def main():
         refresh_title()
 
     a = Assistant(cfg, on_state, notify, on_progress)
+    actions = {}
+    panel = Panel(a, cfg, ui, actions)
 
     # ao reiniciar após atualização, a instância antiga pode levar uns segundos para fechar
     for attempt in range(20 if "--restarted" in sys.argv else 1):
         try:
-            hook_server.start(a.on_stop, a.on_notify)
+            hook_server.start(a.on_stop, a.on_notify, panel=panel)
             break
         except OSError:
             if attempt < 19 and "--restarted" in sys.argv:
@@ -170,6 +174,8 @@ def main():
             if manual:
                 notify(f"Não consegui verificar atualizações: {e}")
 
+    actions["check_update"] = lambda: check_update(manual=True)
+
     def update_loop():
         time.sleep(20)
         while True:
@@ -179,8 +185,9 @@ def main():
 
     menu = pystray.Menu(
         pystray.MenuItem(lambda item: f"Claudinho — {icon.title.split('— ')[-1]}", None, enabled=False),
+        pystray.MenuItem("Abrir painel", lambda i, it: webbrowser.open(panel.url), default=True),
         pystray.MenuItem("Microfone ligado", lambda i, it: a.set_mic(not cfg["mic_enabled"]),
-                         checked=lambda item: cfg["mic_enabled"], default=True),
+                         checked=lambda item: cfg["mic_enabled"]),
         pystray.MenuItem("Parar de falar", lambda i, it: a.speaker.stop()),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Voz", pystray.Menu(voice_items)),

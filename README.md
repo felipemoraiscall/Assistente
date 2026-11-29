@@ -27,9 +27,12 @@ Depois de instalado, ele **se atualiza sozinho** (só o código, ~100 KB). Insta
 3. Na 1ª execução ele baixa os modelos de transcrição (~600 MB; a porcentagem aparece ao passar o mouse no ícone) e instala os hooks em `%USERPROFILE%\.claude\settings.json` (faz backup antes).
 4. Deixe o Claude Code desktop aberto na conversa onde quer trabalhar.
 
+## Painel
+Clique no ícone da bandeja (ou "Abrir painel") e ele abre no navegador: status, digitar um comando em vez de falar, histórico do que ele ouviu/respondeu/enviou, voz e todos os ajustes. Dá para salvar nos favoritos.
+
 ## Bandeja (clique direito no ícone)
 Cores: verde ouvindo · amarelo pensando · azul falando · cinza mic desligado · roxo carregando.
-- **Microfone ligado** (clicar no ícone também liga/desliga)
+- **Abrir painel** (clique esquerdo no ícone) · **Microfone ligado**
 - **Voz**: vozes Piper pt-BR (Faber, Cadu, Jeff, Edresson, Tugão) + vozes instaladas no Windows (Maria, Daniel…). Ao escolher, ele fala uma amostra. Tem "Ouvir todas as vozes" e velocidade.
 - **Sensibilidade**: baixa = menos falsos alarmes; alta = entende melhor com ruído.
 - **Pausa que encerra a frase**: curta / normal / longa.

@@ -1,4 +1,5 @@
 """Cérebro do Claudinho: ouve, decide, responde/envia e lê as respostas."""
+import collections
 import logging
 import random
 import threading
@@ -31,6 +32,18 @@ class Assistant:
         self.early_wake = 0.0      # quando o "Claudinho" foi ouvido no meio da fala
         self._busy = threading.Event()
         self._running = False
+        self.events = collections.deque(maxlen=80)   # histórico para o painel
+        self.state = "carregando"
+        _on_state = on_state
+
+        def tracked(state):
+            self.state = state
+            _on_state(state)
+        self.on_state = tracked
+
+    def event(self, kind: str, text: str):
+        """kind: ouvi | respondi | enviei | claude | aviso"""
+        self.events.append({"t": time.time(), "kind": kind, "text": text})
 
     # ------------------------------------------------------------ ciclo
     def start(self):
@@ -188,6 +201,7 @@ class Assistant:
                 if r2.action != "ignore":
                     r = r2
 
+        self.event("ouvi", r.text)
         if r.action == "send":
             self.act(r.command, r.text)
         elif r.action == "listen_next":
@@ -228,6 +242,7 @@ class Assistant:
         try:
             said = self.speak_stream(self.llm.chat_stream(text))
             log.info("Respondi: %r", said)
+            self.event("respondi", said)
         except Exception as e:
             log.warning("Conversa local falhou (%s); mandando pro Claude", e)
             self.dispatch(text)
@@ -257,6 +272,7 @@ class Assistant:
             if wake.yes_no(self._hear(6)) == "sim":
                 return self._listen_command()
             return self._idle_state()
+        self.event("aviso", f"Fiquei na dúvida e perguntei: {cmd}?")
         self.speak(f"É comigo? Você disse: {cmd}?")
         ans = self._hear(7)
         yn = wake.yes_no(ans)
@@ -274,6 +290,7 @@ class Assistant:
         if not cmd:
             return self._idle_state()
         log.info("Enviando: %r", cmd)
+        self.event("enviei", cmd)
         try:
             if self.cfg["send_mode"] == "cli":
                 self.on_state("processando")
@@ -286,6 +303,7 @@ class Assistant:
             else:
                 self._beep("ok")
         except SendError as e:
+            self.event("aviso", str(e))
             self.speak(str(e))
         finally:
             self._idle_state()
@@ -293,6 +311,7 @@ class Assistant:
     def _run_cli(self, cmd):
         try:
             out = send_cli(cmd, self.cfg)
+            self.event("claude", out[:600])
             if self.cfg["read_mode"] != "nunca":
                 self.speak_response(out)
         except Exception as e:
@@ -310,6 +329,8 @@ class Assistant:
         time.sleep(0.4)  # dá tempo do transcript ser gravado
         text = from_stop_payload(payload)
         log.info("Resposta do Claude (%d caracteres)", len(text))
+        if text:
+            self.event("claude", text[:600])
         if self.cfg["read_mode"] == "voz":
             self.awaiting_until = 0
         self.speak_response(text)
