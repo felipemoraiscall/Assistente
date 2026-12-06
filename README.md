@@ -19,4 +19,4 @@ Sem nada selecionado, ele lê o último texto copiado (Ctrl+C).
 Quem já tem o Claudinho instalado recebe esta versão sozinho (atualização automática de ~100 KB).
 
 ## Versões anteriores
-A versão 1.x (palavra de ativação "Claudinho", microfone, Whisper, Ollama e painel) está no histórico do git, na tag `v1.3.1`.
+A versão 1.x (palavra de ativação "Claudinho", microfone, Whisper, Ollama e painel) está no histórico do git, no commit `9e6b9e8`.
