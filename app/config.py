@@ -53,7 +53,7 @@ DEFAULTS = {
     "cli_workdir": str(Path.home()),
     "cli_extra_args": ["--continue"],
     # Voz
-    "voice": "piper:pt_BR-faber-medium",
+    "voice": "edge:pt-BR-FranciscaNeural",  # natural (online); sem internet cai na Faber local
     "speech_rate": 1.0,
     "read_mode": "voz",            # voz (só respostas de comandos por voz) | sempre | nunca
     "max_speech_chars": 700,

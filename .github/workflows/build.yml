@@ -50,9 +50,6 @@ jobs:
     needs: code
     if: needs.code.outputs.base_changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.installers)
     runs-on: windows-latest
-    strategy:
-      matrix:
-        variant: [cpu, gpu]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,10 +59,12 @@ jobs:
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - name: Build
         run: |
-          if ("${{ matrix.variant }}" -eq "gpu") { ./build.ps1 -Gpu } else { ./build.ps1 }
+          ./build.ps1
       - name: Publicar instalador
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Copy-Item Output/Claudinho-Setup.exe "Claudinho-Setup-${{ matrix.variant }}.exe"
-          gh release upload instalador "Claudinho-Setup-${{ matrix.variant }}.exe" --clobber
+          # um instalador só; os nomes antigos (-cpu/-gpu) continuam funcionando
+          Copy-Item Output/Claudinho-Setup.exe Claudinho-Setup-cpu.exe
+          Copy-Item Output/Claudinho-Setup.exe Claudinho-Setup-gpu.exe
+          gh release upload instalador Output/Claudinho-Setup.exe Claudinho-Setup-cpu.exe Claudinho-Setup-gpu.exe --clobber

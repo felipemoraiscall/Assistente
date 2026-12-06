@@ -8,7 +8,7 @@ import sys
 import traceback
 from pathlib import Path
 
-BASE_VERSION = 2  # suba quando mudar dependências (requirements, build) -> exige instalador novo
+BASE_VERSION = 3  # suba quando mudar dependências (requirements, build) -> exige instalador novo
 
 
 def _deps():  # nunca roda: só para o PyInstaller incluir as dependências do código
@@ -23,18 +23,17 @@ def _deps():  # nunca roda: só para o PyInstaller incluir as dependências do c
     import winreg  # noqa: F401
     import zipfile  # noqa: F401
 
-    import ctranslate2  # noqa: F401
-    import faster_whisper  # noqa: F401
+    import asyncio  # noqa: F401
+    import tempfile  # noqa: F401
+
+    import edge_tts  # noqa: F401
     import numpy  # noqa: F401
     import piper  # noqa: F401
-    import psutil  # noqa: F401
     import pyperclip  # noqa: F401
     import pystray  # noqa: F401
     import pythoncom  # noqa: F401
-    import rapidfuzz  # noqa: F401
     import requests  # noqa: F401
     import sounddevice  # noqa: F401
-    import webrtcvad  # noqa: F401
     import win32com.client  # noqa: F401
     from PIL import Image, ImageDraw  # noqa: F401
 

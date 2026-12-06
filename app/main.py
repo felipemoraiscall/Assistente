@@ -211,8 +211,8 @@ def main():
         if "--restarted" in sys.argv:
             notify("Claudinho atualizado: agora é só selecionar um texto e clicar no botão flutuante.")
         # carrega a voz em segundo plano para o primeiro clique ser rápido
-        threading.Thread(target=lambda: speaker._load_piper(cfg["voice"].split(":", 1)[-1])
-                         if not cfg["voice"].startswith("sapi:") else None, daemon=True).start()
+        threading.Thread(target=lambda: speaker._load_piper(
+            cfg["voice"][6:] if cfg["voice"].startswith("piper:") else "pt_BR-faber-medium"), daemon=True).start()
 
     icon.run(setup=setup)
 

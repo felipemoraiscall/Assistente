@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import claude_hook  # noqa: E402
 from config import Config  # noqa: E402
-from textutil import clean_for_speech, from_stop_payload, last_assistant_text, truncate  # noqa: E402
+from textutil import chunk_text, clean_for_speech, from_stop_payload, last_assistant_text, truncate  # noqa: E402
 
 
 def test_transcript(tmp_path):
@@ -63,3 +63,12 @@ def test_codigo_sem_modulos_antigos():
     src = (app / "main.py").read_text(encoding="utf-8") + (app / "button.py").read_text(encoding="utf-8")
     for old in ("assistant", "faster_whisper", "webrtcvad", "sounddevice", "llm", "panel", "win32gui"):
         assert f"import {old}" not in src
+
+
+def test_trechos_da_voz():
+    txt = "Primeira frase curta. " + "Outra frase um pouco maior que a anterior. " * 20
+    parts = chunk_text(txt)
+    assert parts[0].startswith("Primeira") and len(parts[0]) <= 160
+    assert all(len(p) <= 400 for p in parts)
+    assert " ".join(parts).split() == txt.split()
+    assert all(len(p) <= 400 for p in chunk_text("palavra " * 300))

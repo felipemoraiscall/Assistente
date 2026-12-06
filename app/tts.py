@@ -1,5 +1,6 @@
 """Voz: Piper (offline, vozes pt-BR baixadas sob demanda) ou vozes do Windows (SAPI)."""
 import logging
+import os
 import queue
 import re
 import threading
@@ -12,6 +13,7 @@ import numpy as np
 import sounddevice as sd
 
 from config import models_dir
+from textutil import chunk_text
 
 log = logging.getLogger(__name__)
 
@@ -24,11 +26,40 @@ PIPER_VOICES = {
     "pt_BR-edresson-low": ("pt/pt_BR/edresson/low", "Edresson (masculina, leve)"),
     "pt_PT-tugao-medium": ("pt/pt_PT/tugão/medium", "Tugão (português de Portugal)"),
 }
+# Vozes neurais da Microsoft (as mesmas do "Ler em voz alta" do Edge). Precisam de internet.
+EDGE_VOICES = {
+    "pt-BR-FranciscaNeural": "Francisca (feminina)",
+    "pt-BR-AntonioNeural": "Antonio (masculina)",
+    "pt-BR-ThalitaMultilingualNeural": "Thalita (feminina, multilíngue)",
+    "pt-PT-RaquelNeural": "Raquel (português de Portugal)",
+    "pt-PT-DuarteNeural": "Duarte (português de Portugal)",
+}
 SAMPLE = "Oi, eu sou o Claudinho. Essa é a minha voz."
 
 
 def split_sentences(text: str) -> list[str]:
     return [s for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
+
+
+def play_mp3(path: Path, stop_event: threading.Event):
+    """Toca um mp3 com o MCI do Windows (sem dependências) até acabar ou stop_event."""
+    import ctypes
+    mci = ctypes.windll.winmm.mciSendStringW
+    alias = f"cl{threading.get_ident()}"
+    buf = ctypes.create_unicode_buffer(64)
+    err = mci(f'open "{path}" type mpegvideo alias {alias}', None, 0, None)
+    if err:
+        raise RuntimeError(f"MCI open falhou ({err})")
+    try:
+        mci(f"play {alias}", None, 0, None)
+        time.sleep(0.05)
+        while not stop_event.is_set():
+            if mci(f"status {alias} mode", buf, 64, None) or buf.value not in ("playing", "seeking", "not ready"):
+                break
+            time.sleep(0.05)
+        mci(f"stop {alias}", None, 0, None)
+    finally:
+        mci(f"close {alias}", None, 0, None)
 
 
 def piper_dir() -> Path:
@@ -82,7 +113,7 @@ def download_piper(voice_id: str, progress=lambda text: None) -> Path:
 
 def list_voices() -> list[tuple[str, str]]:
     """[(id, rótulo)] — Piper + vozes instaladas no Windows."""
-    out = []
+    out = [(f"edge:{vid}", f"Natural · {desc}") for vid, desc in EDGE_VOICES.items()]
     for vid, (_, desc) in PIPER_VOICES.items():
         mark = "" if voice_path(vid) else " (baixa ao escolher)"
         out.append((f"piper:{vid}", f"Piper · {desc}{mark}"))
@@ -109,6 +140,7 @@ class Speaker:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self.speaking = threading.Event()
+        self._edge_warned = False
 
     def stop(self):
         self._stop.set()
@@ -131,6 +163,17 @@ class Speaker:
             try:
                 if voice.startswith("sapi:"):
                     self._say_sapi(text, voice[5:])
+                elif voice.startswith("edge:"):
+                    try:
+                        self._say_edge(text, voice[5:])
+                    except Exception as e:
+                        if self._stop.is_set():
+                            return
+                        log.warning("Voz natural indisponível (%s); usando a voz local.", e)
+                        if not self._edge_warned:
+                            self._edge_warned = True
+                            self.on_error("Sem internet para a voz natural. Usando a voz local.")
+                        self._say_piper(text, "pt_BR-faber-medium")
                 else:
                     self._say_piper(text, voice.split(":", 1)[-1])
             except Exception as e:
@@ -174,6 +217,60 @@ class Speaker:
             audio, sr = self._synth_piper(voice, sent)
             sd.play(audio, sr)
             sd.wait()
+
+    # ---- Edge (neural, online): sintetiza o próximo trecho enquanto toca o atual
+    def _edge_rate(self):
+        r = float(self.cfg["speech_rate"] or 1.0)
+        return f"{round((r - 1) * 100):+d}%"
+
+    def _edge_synth(self, text, vid, path):
+        import asyncio
+
+        import edge_tts
+        asyncio.run(edge_tts.Communicate(text, vid, rate=self._edge_rate()).save(str(path)))
+        if not path.exists() or path.stat().st_size == 0:
+            raise RuntimeError("áudio vazio")
+
+    def _say_edge(self, text, vid):
+        import tempfile
+        tmpdir = Path(tempfile.gettempdir()) / "claudinho-voz"
+        tmpdir.mkdir(exist_ok=True)
+        chunks = chunk_text(text)
+        q: "queue.Queue" = queue.Queue(maxsize=2)
+
+        def produce():
+            try:
+                for i, c in enumerate(chunks):
+                    if self._stop.is_set():
+                        break
+                    path = tmpdir / f"{os.getpid()}-{time.time_ns()}-{i}.mp3"
+                    self._edge_synth(c, vid, path)
+                    q.put(path)
+            except Exception as e:
+                q.put(e)
+            finally:
+                q.put(None)
+
+        threading.Thread(target=produce, daemon=True).start()
+        played = 0
+        while True:
+            item = q.get()
+            if item is None:
+                break
+            if isinstance(item, Exception):
+                if played == 0:
+                    raise item
+                log.warning("Voz natural parou no meio: %s", item)
+                break
+            try:
+                if not self._stop.is_set():
+                    play_mp3(item, self._stop)
+                    played += 1
+            finally:
+                try:
+                    item.unlink()
+                except OSError:
+                    pass
 
     # ---- fala enquanto o texto ainda está sendo gerado (resposta do modelo local)
     def say_stream(self, chunks, voice: str | None = None, on_text=lambda t: None):

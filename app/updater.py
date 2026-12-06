@@ -60,7 +60,7 @@ def install(info: dict) -> str:
     """Baixa e extrai. Retorna mensagem para o usuário."""
     if int(info.get("min_base", 0)) > base_version():
         return ("Tem uma versão nova que precisa do instalador completo. "
-                f"Baixe em github.com/{REPO}/releases/latest")
+                f"Baixe em github.com/{REPO}/releases/download/instalador/Claudinho-Setup.exe")
     data = _get(f"{BASE_URL}/claudinho-code.zip", timeout=60)
     dest = code_root() / info["version"]
     tmp = dest.with_name(dest.name + ".tmp")

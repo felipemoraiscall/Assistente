@@ -82,3 +82,26 @@ def truncate(s: str, max_chars: int) -> tuple[str, bool]:
     if m > max_chars * 0.4:
         cut = cut[: m + 1]
     return cut.strip(), True
+
+
+def chunk_text(text: str, max_chars: int = 400) -> list[str]:
+    """Junta frases em trechos de até max_chars (o 1º é curto para começar a falar logo)."""
+    out, cur = [], ""
+    limit = 160
+    for sent in [x for x in re.split(r"(?<=[.!?])\s+", text) if x.strip()]:
+        while len(sent) > max_chars:  # frase gigante sem pontuação
+            cut = sent.rfind(" ", 0, max_chars)
+            cut = cut if cut > 0 else max_chars
+            if cur:
+                out.append(cur)
+                cur = ""
+            out.append(sent[:cut].strip())
+            sent = sent[cut:].strip()
+        if cur and len(cur) + 1 + len(sent) > limit:
+            out.append(cur)
+            cur, limit = sent, max_chars
+        else:
+            cur = f"{cur} {sent}".strip()
+    if cur:
+        out.append(cur)
+    return out
