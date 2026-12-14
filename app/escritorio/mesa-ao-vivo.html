@@ -345,7 +345,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='17.2';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='17.3';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -560,7 +560,7 @@ const pct=v=>v/W*100+'%',pcy=v=>v/H*100+'%';
 ents.forEach(e=>{const t=mk('tag',e.p.name,e.p.col);e.tagEl=t;t.style.left=pct(e.d.x);t.style.top=pcy(e.d.y-18);
  e.plate=mk('plate',e.p.role==='t'?e.coins.join(' + '):'Analista',e.p.col);e.plate.style.left=pct(e.d.x);e.plate.style.top=pcy(e.d.y+14)});
 {const t=mk('tag','Bug','#e0913f');cat.tag=t}
-{const {sx,sy}=slot(1,2),bx=sx+SW-78;[['Copa',sx+60,sy+16,'#8cc6c0'],['WC',bx+38,sy+16,'#8cc6c0']].forEach(([n,x,y,c])=>{const t=mk('tag',n,c);t.style.left=pct(x);t.style.top=pcy(y)})}
+{const {sx,sy}=slot(1,2),bx=sx+SW-78;[['Copa',sx+60,sy+16,'#8cc6c0']].forEach(([n,x,y,c])=>{const t=mk('tag',n,c);t.style.left=pct(x);t.style.top=pcy(y)})}
 function box(x,y,w,h,col,cls){const el=mk('pan'+(cls?' '+cls:''),null,col);el.style.left=pct(x);el.style.top=pcy(y);el.style.width=pct(w);el.style.height=pcy(h);return el}
 function el(tag,txt,cls){const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x}
 const UI=traders.map(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0),pan=box(sx+71,sy+13,SW-76,115,e.p.col);e.pan=pan;
@@ -592,18 +592,25 @@ const CHS={st:'',err:'',short:'',busy:false,next:Date.now()+1500,nextR:Date.now(
 const saveCh=()=>{try{localStorage.setItem('mesa-chat',JSON.stringify(CH))}catch(e){}};
 const CONV=[],IDEAS=[];
 const FEM=new Set(['Carla','Marina','Bia']);
-const clean=t=>String(t==null?'':t).replace(/\s+/g,' ').trim().slice(0,170);
+const clean=t=>{let x=String(t==null?'':t).replace(/https?:\/\/\S+/g,'').replace(/[\p{Extended_Pictographic}‍️]/gu,'').replace(/[*#_~`^<>{}\[\]|\\]/g,'')
+ .replace(/(\p{L})\1{2,}/gu,'$1').replace(/([!?])\1+/g,'$1').replace(/\.{4,}/g,'...').replace(/\b(\p{L}+)(\s+\1\b)+/giu,'$1').replace(/\s+/g,' ').trim();
+ if(x.length>160){const c=x.slice(0,160),i=Math.max(c.lastIndexOf('. '),c.lastIndexOf('! '),c.lastIndexOf('? '));x=i>60?c.slice(0,i+1):c.replace(/\s+\S*$/,'')+'…'}return x};
 // voz
 let VOX={m:[],f:[],any:[]};
-function pickVoices(){if(!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices().filter(v=>/^pt[-_]?BR/i.test(v.lang)||/^pt/i.test(v.lang));
- const sc=v=>(/natural/i.test(v.name)?4:0)+(/online/i.test(v.name)?2:0)+(/BR/i.test(v.lang)?1:0);vs.sort((a,b)=>sc(b)-sc(a));
- const F=/francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|maria|luciana|vitoria|camila/i,Mm=/antonio|donato|fabio|humberto|julio|nicolau|valerio|daniel|felipe|ricardo/i;
- VOX={f:vs.filter(v=>F.test(v.name)),m:vs.filter(v=>Mm.test(v.name)),any:vs}}
+const MV=/antonio|donato|fabio|humberto|julio|nicolau|valerio|daniel|duarte|andrew|brian|christopher|eric|guy|roger|steffan|florian|remy|giuseppe|willem|ryan|thomas|davis|tony|jason|william/i,
+ FV=/francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|maria|luciana|vitoria|camila|raquel|fernanda|ava|emma|seraphina|vivienne|jenny|aria|michelle|libby|sonia|xiaoxiao/i;
+let VAS={};
+function pickVoices(){if(!('speechSynthesis' in window))return;
+ const all=speechSynthesis.getVoices().filter(v=>/^pt/i.test(v.lang)||/multilingual/i.test(v.name));
+ const sc=v=>(/^pt[-_]?BR/i.test(v.lang)?6:/^pt/i.test(v.lang)?3:2)+(/natural|online|neural/i.test(v.name)?4:0)+(/multilingual/i.test(v.name)&&/^pt/i.test(v.lang)?1:0);
+ all.sort((a,b)=>sc(b)-sc(a)||a.name.localeCompare(b.name));
+ VOX={f:all.filter(v=>FV.test(v.name)&&!MV.test(v.name)),m:all.filter(v=>MV.test(v.name)),any:all};
+ VAS={};[[ents.filter(x=>!FEM.has(x.p.name)),VOX.m],[ents.filter(x=>FEM.has(x.p.name)),VOX.f]].forEach(([grp,pool])=>{const pl=pool.length?pool:VOX.any;
+  grp.forEach((e,k)=>{const round=pl.length?Math.floor(k/pl.length):k;VAS[e.p.name]={v:pl.length?pl[k%pl.length]:null,shift:round}})})}
 if('speechSynthesis' in window){pickVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',pickVoices)}
-function mkU(ent,txt){
- const fem=FEM.has(ent.p.name),pool=(fem?VOX.f:VOX.m).length?(fem?VOX.f:VOX.m):VOX.any,same=ents.filter(x=>FEM.has(x.p.name)===fem),k=same.indexOf(ent);
- const u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';if(pool.length)u.voice=pool[k%pool.length];
- const pp=PERS[ent.p.name]||{rate:1,pitch:1};u.pitch=pp.pitch;u.rate=pp.rate;u.volume=CH.vol;return u}
+function mkU(ent,txt){if(!VOX.any.length)pickVoices();
+ const a=VAS[ent.p.name]||{v:null,shift:0},u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';if(a.v)u.voice=a.v;
+ const pp=PERS[ent.p.name]||{rate:1,pitch:1},sh=[0,.3,-.25,.45][a.shift%4];u.pitch=Math.max(.5,Math.min(1.6,pp.pitch+sh));u.rate=Math.max(.8,Math.min(1.25,pp.rate+(a.shift%2?.08:0)));u.volume=CH.vol;return u}
 // fila única: um fala de cada vez (voz e balão)
 const SQ=[];let sqBusy=false;
 function say(ent,txt,ms){return new Promise(res=>{SQ.push({ent,txt,ms,res});while(SQ.length>6)SQ.shift().res();sqRun()})}
@@ -622,7 +629,7 @@ function brief(e){const q=e.q,L=e.L,bi=k=>{const i=bestI(L,k);return i<0?null:AR
 async function llm(sys,user){
  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),120000);
  try{const r=await fetch(oBase()+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,
-  body:JSON.stringify({model:CH.model,stream:false,format:'json',keep_alive:'15m',options:{temperature:.8,num_predict:140},messages:[{role:'system',content:sys},{role:'user',content:user}]})});
+  body:JSON.stringify({model:CH.model,stream:false,format:'json',keep_alive:'15m',options:{temperature:.75,num_predict:110,repeat_penalty:1.25},messages:[{role:'system',content:sys},{role:'user',content:user}]})});
   if(!r.ok){const e=new Error('HTTP '+r.status);e.http=r.status;try{const b=await r.json();e.body=String(b.erro||b.error||'')}catch(x){}throw e}
   const j=await r.json();try{return JSON.parse((j.message&&j.message.content)||'{}')}catch(e){return {}}}
  finally{clearTimeout(to)}}
@@ -652,7 +659,7 @@ async function talk(ent,extra,schema,payload,fb,oth){if(oth)payload={...payload,
  const role=ent===boss?'analista de mercado da equipe':'trader';
  const r=await llm(`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É papo real entre parceiros de trampo: português do Brasil bem despojado, com gírias (da hora, que massa, boto fé, maneiro, se liga, flagrou?, mano, véi); um palavrão leve de vez em quando pode, nunca contra alguém. Frases curtas, no máximo 20 palavras, com números reais dos dados quando fizer sentido. Se a amizade com o colega for alta, seja mais próximo; se for baixa, mais seco. Fale sempre do jeito da sua personalidade. Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`,
   JSON.stringify({...payload,conversa_recente:CONV.slice(-5)}));
- const f=clean(r.fala)||fb;
+ let f=clean(r.fala);if(!f||f.length<3||CONV.slice(-6).includes(`${ent.p.name}: ${f}`))f=fb;
  say(ent,f);CONV.push(`${ent.p.name}: ${f}`);while(CONV.length>14)CONV.shift();if(TH)TH.push(`${ent.p.name}: ${f}`);
  return {...r,fala:f}}
 let TH=null;
@@ -847,7 +854,7 @@ cv.addEventListener('click',ev=>{
  for(const e of ents){if(Math.abs(lx-e.d.x)<=12&&ly>=e.d.y-18&&ly<=e.d.y+19){flash(e.pan);return}}});
 
 // ---------- vida no escritório: copa, banheiro, pausas, amizade, gato ----------
-const LZ=(()=>{const {sx,sy}=slot(1,2),bx=sx+SW-78;return {sx,sy,bx,L0:{x:slot(1,0).sx+9,y:sy+30},coffee:{x:sx+17,y:sy+52},seats:[{x:sx+44,y:sy+84},{x:sx+70,y:sy+84}],wc:{x:bx+38,y:sy+66},door:[{x:bx-8,y:sy+104},{x:bx+14,y:sy+104},{x:bx+38,y:sy+104}],sofa:{x:sx+30,y:sy+117},food:{x:sx+70,y:sy+126},water:{x:sx+82,y:sy+126}}})();
+const LZ=(()=>{const {sx,sy}=slot(1,2),bx=sx+SW-4;return {sx,sy,bx,L0:{x:slot(1,0).sx+9,y:sy+30},coffee:{x:sx+17,y:sy+52},seats:[{x:sx+44,y:sy+84},{x:sx+70,y:sy+84}],wc:{x:bx+38,y:sy+66},door:[{x:bx-8,y:sy+104},{x:bx+14,y:sy+104},{x:bx+38,y:sy+104}],sofa:{x:sx+30,y:sy+117},food:{x:sx+70,y:sy+126},water:{x:sx+82,y:sy+126}}})();
 const corrX=LZ.L0.x,aisle=r=>slot(0,r).sy+131;
 function lounge(){const {sx,sy,bx}=LZ,w=SW-2;
  for(let y=sy+12;y<sy+130;y+=6)for(let x=sx+3;x<bx;x+=6)P(x,y,6,6,((x-sx)/6+(y-sy)/6)%2<1?'#efe3cc':'#e2d2b4');
@@ -869,13 +876,7 @@ function lounge(){const {sx,sy,bx}=LZ,w=SW-2;
  // potinhos do Bug
  P(LZ.food.x-3,LZ.food.y-2,7,3,'#c0392b');P(LZ.food.x-2,LZ.food.y-3,5,1,'#8a5a2b');P(LZ.water.x-3,LZ.water.y-2,7,3,'#2c6fa8');P(LZ.water.x-2,LZ.water.y-3,5,1,'#8fd3ff');
  plant(bx-12,sy+124);
- // banheiro
- for(let y=sy+12;y<sy+130;y+=5)for(let x=bx+3;x<sx+w-3;x+=5)P(x,y,5,5,((x-bx)/5+(y-sy)/5)%2<1?'#dfeef5':'#c8dde8');
- P(bx,sy+10,4,82,'#9aa6b4');P(bx,sy+10,1,82,'#c3ccd6');P(bx,sy+114,4,16,'#9aa6b4');P(bx,sy+114,1,16,'#c3ccd6');
- P(bx+4,sy+92,10,2,'#8e5c33');P(bx+4,sy+112,10,2,'#8e5c33');
- P(bx+10,sy+20,12,4,'#f4f4f4');P(bx+12,sy+21,8,2,'#bfe6ff');P(bx+15,sy+16,2,4,'#9aa6b4');P(bx+11,sy+13,10,3,'#cfe9ff');
- P(bx+44,sy+18,12,8,'#f4f4f4');P(bx+42,sy+26,16,10,'#ffffff');P(bx+44,sy+28,12,6,'#d7e3ea');P(bx+46,sy+36,8,4,'#e6eef2');
- P(bx+60,sy+40,4,6,'#f4f4f4');}
+}
 // amizade
 const AFF={},akey=(a,b)=>[a.p.name,b.p.name].sort().join('|');
 const aff=(a,b)=>a===b?100:(AFF[akey(a,b)]??50);
@@ -893,7 +894,7 @@ function routeTo(e,act,t){
  return out.concat(tail)}
 function goBreak(e){
  const away=traders.filter(x=>x.state!=='sit').length;if(away>=2)return;
- const r=Math.random();let act=r<.4?'cafe':r<.6?'wc':r<.75?'mesa':'visita',t=null;
+ const r=Math.random();let act=r<.5?'cafe':r<.72?'mesa':'visita',t=null;
  if(act==='mesa'){const free=LZ.seats.filter(s=>!traders.some(x=>x.tgt===s));if(!free.length)act='cafe';else t=free[0]}
  if(act==='visita'){const o=traders.filter(x=>x!==e&&x.state==='sit');if(!o.length)act='cafe';else t=pickW(o,x=>aff(e,x)+10)}
  e.brk=act;e.tgt=t;e.path=routeTo(e,act,t);e.back=[...e.path].reverse();e.wx=e.path[0].x;e.wy=e.path[0].y;e.path.shift();e.state='walk';e.carry=false}
