@@ -88,6 +88,8 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .mic{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:8;pointer-events:auto;background:#1b130ff2;border:2px solid #f0b90b;border-radius:10px;padding:8px 12px;display:grid;gap:6px;min-width:min(90%,360px);max-width:94%;color:var(--ink);font:14px/1.35 "Nunito Sans",sans-serif;box-shadow:0 6px 20px #0008}.mic[hidden]{display:none}.mic b{color:#f0b90b;font:700 15px "Pixelify Sans",monospace}.mic input{font:14px "Nunito Sans",sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #6a5242;background:#2d221c;color:var(--ink)}.mic div{display:flex;gap:6px;justify-content:flex-end}.mic button{min-height:32px;padding:0 12px;border:0;border-radius:7px;font:700 13px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.mic button.pri{background:#f0b90b;color:#1b120d}#b-mic.on{background:#c0392b;color:#fff}
 .pan .last.meta{pointer-events:auto;display:flex;align-items:center;gap:4px;white-space:nowrap;font-weight:700;color:var(--ink)}.mbar{flex:1;height:7px;min-width:20px;background:#3a2c23;border-radius:3px;overflow:hidden;display:block}.mbar b{display:block;height:100%;width:0;background:#e8c547}.mbar.ok b{background:#4fd17f}.minp{width:4.2em;font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #e8c547;border-radius:3px}
 .pan.wide{flex-direction:row;gap:calc(var(--u) * 4)}.pan.wide .lc{flex:0 0 36%;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * 1.4)}.pan.wide .lc .last{margin-top:auto}.pan.wide .charts{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;min-width:0}
+.pan.wide .ph em{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:6px}
+.ogrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:calc(var(--u) * 4)}.ocol{display:flex;flex-direction:column;gap:1px;min-height:0;overflow:hidden}.oh{font:700 .85em 'Nunito Sans',sans-serif;color:var(--c);margin-top:2px}.ops .osum{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -365,7 +367,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='20';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='21';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -530,15 +532,15 @@ let swaps=0,passes=0,approved=0,rejected=0,lastEvt='Nada ainda. A Bia está olha
 function stepTrader(e,dt){
  if(e.pos){if(e.pos.pending||e.pos.closing||!e.pos.entry)return;const m=M[e.pos.sym],r=m.price/e.pos.entry-1;
   if(T-e.pos.t0>=e.pos.hold||r>=ARMS.take[e.pos.ti]/100||r<=-ARMS.stop[e.pos.si]/100){if(DM.on&&e.pos.demo)demoSell(e,r);else close(e,r)}return}
- if(waiting||paused||dayStop||e.stopped||e.state!=='sit')return;
+ if(waiting||paused||dayStop||e.stopped)return;if(e.state!=='sit'){e.why='de pé, conversando';return}
  e.wait-=dt;if(e.wait>0)return;
- const sym=e.coins[e.k++%e.coins.length],m=M[sym];if(!m||!m.candles.length){e.wait=2;return}
- {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<(adoptedHour(e)?-.3:-.6))||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid){e.wait=20;return}}
+ const sym=e.coins[e.k++%e.coins.length],m=M[sym];if(!m||!m.candles.length){e.why='sem preço de '+sym;e.wait=2;return}
+ {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<(adoptedHour(e)?-.3:-.6))||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid){e.why='evitando este horário (costuma dar prejuízo)';e.wait=20;return}}
  maybeTest(e);
  if(signal(e.s.n,m)){const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=e.bal*ARMS.size[zi],f=amt*FEE,hold=e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35;
   if(DM.on){demoBuy(e,sym,m,si,ti,zi,amt,hold);e.wait=3;return}
   e.pos={sym,entry:m.price,t0:T,amt,f,si,ti,zi,hold};e.fees+=f;e.act=`Comprou ${sym}`}
- else e.wait=3+Math.random()*2}
+ else{e.why=`esperando sinal (${e.s.n}) · olhou ${sym}`;e.wait=3+Math.random()*2}}
 function close(e,r,vx){
  const p=e.pos,f2=vx?vx.fee2:p.amt*(1+r)*FEE,v=vx?vx.v:p.amt*r-p.f-f2;e.fees+=f2;
  TL.unshift({t:hm(),who:e.p.name,sym:p.sym,v,fee:p.f+f2,demo:!!vx});if(TL.length>30)TL.pop();SYMR[p.sym]=(SYMR[p.sym]||0)+v;e.pos=null;e.wait=2+Math.random()*3;
@@ -588,7 +590,7 @@ const pct=v=>v/W*100+'%',pcy=v=>v/H*100+'%';
 ents.forEach(e=>{const t=mk('tag',e.p.name,e.p.col);e.tagEl=t;t.style.left=pct(e.d.x);t.style.top=pcy(e.d.y-18);
  e.plate=mk('plate',e.p.role==='t'?plateTx(e):'Analista',e.p.col);e.plate.style.left=pct(e.d.x);e.plate.style.top=pcy(e.d.y+14)});
 {const t=mk('tag','Bug','#e0913f');cat.tag=t}
-{const {sx,sy}=slot(1,2),bx=sx+SW-78;[['Copa',sx+48,sy+16,'#8cc6c0']].forEach(([n,x,y,c])=>{const t=mk('tag',n,c);t.style.left=pct(x);t.style.top=pcy(y)})}
+
 function box(x,y,w,h,col,cls){const el=mk('pan'+(cls?' '+cls:''),null,col);el.style.left=pct(x);el.style.top=pcy(y);el.style.width=pct(w);el.style.height=pcy(h);return el}
 function el(tag,txt,cls){const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x}
 const UI=traders.map(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0),pan=box(sx+71,sy+13,TW-76,96,e.p.col,'wide');e.pan=pan;
@@ -659,7 +661,7 @@ function showLine({ent,txt,ms}){return new Promise(done=>{
 // dados reais para a conversa
 function brief(e){const q=e.q,L=e.L,bi=k=>{const i=bestI(L,k);return i<0?null:ARMS[k][i]};
  const hs=Array.from({length:24},(_,h)=>({h,...hourScore(e,h)})).filter(x=>x.ok).sort((a,b)=>b.sc-a.sc),sz=bi('size');
- return {nome:e.p.name,moedas:e.coins.join(' e '),estrategia:e.s.n,fase:q.phase,operacoes_na_estrategia:q.n,acerto_pct:q.n?Math.round(q.w/q.n*100):0,resultado_estrategia_reais:+q.net.toFixed(2),resultado_total_reais:+(e.bal+e.saved-STAKE).toFixed(2),lucro_guardado_reais:+e.saved.toFixed(2),ultimas_operacoes_reais:e.hist.slice(-5).map(v=>+v.toFixed(2)),
+ return {nome:e.p.name,operacoes_feitas:e.n,motivo_agora:e.pos?'comprado em '+e.pos.sym:(e.why||'olhando o mercado'),moedas:e.coins.join(' e '),estrategia:e.s.n,fase:q.phase,operacoes_na_estrategia:q.n,acerto_pct:q.n?Math.round(q.w/q.n*100):0,resultado_estrategia_reais:+q.net.toFixed(2),resultado_total_reais:+(e.bal+e.saved-STAKE).toFixed(2),lucro_guardado_reais:+e.saved.toFixed(2),ultimas_operacoes_reais:e.hist.slice(-5).map(v=>+v.toFixed(2)),
   aprendeu:{vende_se_cair_pct:bi('stop'),vende_se_subir_pct:bi('take'),usa_por_compra_pct:sz==null?null:sz*100},melhor_hora:hs[0]?hs[0].h:null,pior_hora:hs.length?hs[hs.length-1].h:null,estrategias_reprovadas:Object.keys(e.rec),...pbFor(e),ideia_anterior:e.lastIdea||null,parado_pela_protecao:e.stopped}}
 async function llm(sys,user,np,temp){
  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),120000);
@@ -730,7 +732,7 @@ const LISTA=Object.keys(TIPOS).join(', ');
 async function talk(ent,extra,schema,payload,fb,oth){if(oth)payload={...payload,sua_amizade_com_quem_fala_0a100:aff(ent,oth)};
  const role=ent===boss?'analista de mercado da equipe':'trader';
  if(PQ&&PQ.to===ent)PQ=null;
- const sys=`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É papo real entre parceiros de trampo: português do Brasil bem despojado, com gírias (da hora, que massa, boto fé, maneiro, se liga, flagrou?, mano, véi); um palavrão leve de vez em quando pode, nunca contra alguém. Frases curtas, no máximo 20 palavras, com números reais dos dados quando fizer sentido. Se a amizade com o colega for alta, seja mais próximo; se for baixa, mais seco. Fale sempre do jeito da sua personalidade. Você é ${FEM.has(ent.p.name)?'mulher: use concordância no feminino ao falar de si (ex.: "tô animada")':'homem: use concordância no masculino ao falar de si (ex.: "tô animado")'}. Escreva frases completas e coerentes, com palavras reais do português (nada de palavra inventada ou cortada), e fale sempre do assunto: resultado, estratégia, moedas ou mercado. Exemplos de bom tom: "Boa, Carla! Fechei mais duas no verde, tô com +R$ 4,20 hoje." / "Se liga: o BTC tá andando de lado, vou segurar a mão um pouco." / "Pô, perdi três seguidas, vou reduzir o tamanho das compras." Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`;
+ const sys=`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É papo real entre parceiros de trampo: português do Brasil bem despojado, com gírias (da hora, que massa, boto fé, maneiro, se liga, flagrou?, mano, véi); um palavrão leve de vez em quando pode, nunca contra alguém. Frases curtas, no máximo 20 palavras, com números reais dos dados quando fizer sentido. Se a amizade com o colega for alta, seja mais próximo; se for baixa, mais seco. Fale sempre do jeito da sua personalidade. Você é ${FEM.has(ent.p.name)?'mulher: use concordância no feminino ao falar de si (ex.: "tô animada")':'homem: use concordância no masculino ao falar de si (ex.: "tô animado")'}. Escreva frases completas e coerentes, com palavras reais do português (nada de palavra inventada ou cortada), e fale sempre do assunto: resultado, estratégia, moedas ou mercado. Exemplos de bom tom: "Boa, Carla! Fechei mais duas no verde, tô com +R$ 4,20 hoje." / "Se liga: o BTC tá andando de lado, vou segurar a mão um pouco." / "Pô, perdi três seguidas, vou reduzir o tamanho das compras." Só fale de fatos que estão nos dados: se você ou o colega ainda não fizeram operação (operacoes_feitas 0), não comemore nem diga "boa"; fale do motivo (motivo_agora) ou do mercado. Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`;
  const usr=JSON.stringify({...payload,conversa_recente:CONV.slice(-5)});
  let r;try{r=await llm(sys,usr);if(badFala(r.fala))r=await llm(sys,usr,0,.35)}catch(x){if(!TH||!TH.length)throw x;r={}}
  let f=clean(r.fala);if(badFala(f)||CONV.slice(-6).includes(`${ent.p.name}: ${f}`))f=fb;
@@ -911,7 +913,7 @@ async function autoKey(){if(!LOCAL||!API_K||!API_S)return;try{const {r,j,base}=a
 let KEYERR='';
 setTimeout(autoKey,800);
 bPause.addEventListener('click',()=>{if(waiting){startRun('Treino sem chave');return}paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
-document.getElementById('b-reset').addEventListener('click',()=>{STAKE=deskCap()/traders.length;dayStop=false;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
+document.getElementById('b-reset').addEventListener('click',()=>{if(typeof EQ!=='undefined'){EQ.length=0;TL.length=0;for(const k in SYMR)delete SYMR[k]}STAKE=deskCap()/traders.length;dayStop=false;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
  approved=0;rejected=0;traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=plateTx(e)});
  lastEvt=`${hm()} Mesa recomeçada: ${rs(STAKE*traders.length)} liberados, ${rs(STAKE)} por trader.`;renderPanels()});
 function li(k,v,cls){const l=document.createElement('li');l.append(el('span',k),el('b',v,cls));return l}
@@ -923,7 +925,7 @@ function drawMini(cv2,m,pos){
  cs.forEach((c,i)=>{const x=i*cw+cw/2,up=c.c>=c.o;g.fillStyle=up?'#4fd17f':'#ff6a5c';g.fillRect(Math.round(x)-.5,y(c.h),1,Math.max(1,y(c.l)-y(c.h)));const t=Math.min(y(c.o),y(c.c));g.fillRect(Math.round(x-cw*.35),t,Math.max(1,Math.round(cw*.7)),Math.max(1,Math.abs(y(c.o)-y(c.c))))});
  if(pos){g.strokeStyle='#e8c547';g.setLineDash([3,2]);g.beginPath();g.moveTo(0,y(pos.entry));g.lineTo(w,y(pos.entry));g.stroke();g.setLineDash([])}}
 function renderPanels(){
- UI.forEach(u=>{const e=u.e,res=e.bal+e.saved-STAKE;{const f=typeof bestFriend==='function'?bestFriend(e):null;e.bfEl.textContent=f?'❤ '+f.p.name:'';e.bfEl.title=f?`Mais próximo: ${f.p.name} (${Math.round(aff(e,f))}/100)`:''}u.sav.textContent='+'+fmt(e.saved,2);u.rec.textContent=fmt(STAKE,0);u.st.textContent=e.stopped?'⏸ Parado':waiting?'⏳ Aguardando':paused||dayStop?'⏸ Pausado':res>=0?'▲ Ganhando':'▼ Perdendo';u.st.className=e.stopped||waiting||paused||dayStop?'pz':res>=0?'up':'dn';
+ UI.forEach(u=>{const e=u.e,res=e.bal+e.saved-STAKE;{const f=typeof bestFriend==='function'?bestFriend(e):null;e.bfEl.textContent=f?'❤ '+f.p.name:'';e.bfEl.title=f?`Mais próximo: ${f.p.name} (${Math.round(aff(e,f))}/100)`:''}u.sav.textContent='+'+fmt(e.saved,2);u.rec.textContent=fmt(STAKE,0);u.st.textContent=e.stopped?'⏸ Parado':waiting?'⏳ Aguardando chave':paused||dayStop?'⏸ Pausado':e.pos?(e.pos.entry?'● comprado em '+e.pos.sym:'comprando '+e.pos.sym+'…'):(e.why||'olhando o mercado');u.st.title=u.st.textContent+' · '+(res>=0?'ganhando ':'perdendo ')+brl(res);if(LOWV&&!LOWW){LOWW=1;lastEvt=`${hm()} Valor liberado baixo demais para a Binance: cada compra precisa de pelo menos ≈${rs(LOWV)}. Aumente o Liberado para pelo menos ${rs(Math.ceil(LOWV*traders.length/0.9/10)*10)}.`}u.st.className=e.stopped||waiting||paused||dayStop?'pz':res>=0?'up':'dn';
   const q=e.q,ph=e.stopped?'parado':q.phase==='teste'?`teste ${q.n}/${MIN}`:q.phase==='validação'?`validação ${q.vn}/${MIN}`:'aprovada ✓';
   u.who.textContent=`${e.s.n} · ${ph} · ${q.n?Math.round(q.w/q.n*100):0}% · ${brl(q.net)}`;u.who.title='estratégia · fase · acerto · resultado líquido';u.who.className='who '+(q.phase==='aprovada'?'ok':'');u.bal.textContent=fmt(e.bal,2);u.bal.className=res>=0?'up':'dn';
   u.gain.textContent='+'+fmt(e.gain,2);u.loss.textContent='−'+fmt(e.loss,2);u.fee.textContent='−'+fmt(e.fees,2);
@@ -962,24 +964,11 @@ cv.addEventListener('click',ev=>{
  for(const e of ents){if(Math.abs(lx-e.d.x)<=12&&ly>=e.d.y-18&&ly<=e.d.y+19){flash(e.pan);return}}});
 
 // ---------- vida no escritório: copa, banheiro, pausas, amizade, gato ----------
-const LZ=(()=>{const {sx,sy}=slot(1,2),bx=sx+96;return {sx,sy,bx,L0:{x:slot(1,0).sx+9,y:sy+30},coffee:{x:sx+17,y:sy+52},seats:[{x:sx+30,y:sy+84},{x:sx+64,y:sy+84}],sofa:{x:sx+30,y:sy+117},food:{x:sx+66,y:sy+126},water:{x:sx+78,y:sy+126}}})();
-const corrX=LZ.L0.x,aisle=r=>slot(0,r).sy+125;
-function lounge(){const {sx,sy,bx}=LZ,w=SW-2;
- for(let y=sy+12;y<sy+130;y+=6)for(let x=sx+3;x<bx;x+=6)P(x,y,6,6,((x-sx)/6+(y-sy)/6)%2<1?'#efe3cc':'#e2d2b4');
- P(sx,sy+10,w,2,'#8cc6c0');P(sx,sy+10,3,120,'#8796a8');P(sx+w-3,sy+10,3,120,'#8796a8');P(bx,sy+10,2,120,'#8796a8');
- P(sx+5,sy+24,bx-sx-27,12,'#8e5c33');P(sx+5,sy+24,bx-sx-27,2,'#c9a06a');P(sx+5,sy+33,bx-sx-27,1,'#6d4226');
- for(let i=0;i<4;i++)P(sx+28+i*11,sy+28,1,4,'#5e3b20');
- P(sx+10,sy+13,12,12,'#24272e');P(sx+11,sy+14,10,3,'#3a3e48');P(sx+13,sy+19,6,1,'#5a5f6b');P(sx+19,sy+15,1,1,(T*2|0)%2?'#e76f51':'#7a2b20');P(sx+14,sy+20,4,3,'#f4f4f4');
- if(!RM){const k=(T*3)%6;ctx.globalAlpha=1-k/6;P(sx+15,sy+18-k,1,2,'#fff');ctx.globalAlpha=1}
- P(sx+26,sy+21,3,3,'#f4f4f4');P(sx+31,sy+21,3,3,'#e76f51');P(sx+36,sy+21,3,3,'#3a7fc4');
- P(bx-20,sy+13,14,24,'#e8edf2');P(bx-20,sy+13,14,1,'#ffffff');P(bx-20,sy+22,14,1,'#b8c2cc');P(bx-9,sy+16,1,4,'#8a96a3');P(bx-9,sy+25,1,6,'#8a96a3');
- const t=LZ.seats;P(sx+37,sy+74,20,6,'#b9844f');P(sx+37,sy+74,20,1,'#d39b63');P(sx+45,sy+80,4,8,'#6d4226');P(sx+41,sy+88,12,2,'#5e3b20');
- P(t[0].x-3,t[0].y-4,7,3,'#c75b3a');P(t[0].x-1,t[0].y-1,2,4,'#5e3b20');P(t[1].x-3,t[1].y-4,7,3,'#c75b3a');P(t[1].x-1,t[1].y-1,2,4,'#5e3b20');
- P(sx+42,sy+72,3,2,'#f4f4f4');P(sx+50,sy+72,3,2,'#f4f4f4');
- P(sx+8,sy+102,46,8,'#3f6f8f');P(sx+8,sy+102,46,1,'#5a8fb0');P(sx+8,sy+110,46,10,'#35607c');P(sx+6,sy+104,4,16,'#2f5670');P(sx+52,sy+104,4,16,'#2f5670');P(sx+10,sy+120,2,3,'#222');P(sx+50,sy+120,2,3,'#222');
- P(sx+12,sy+108,8,4,'#e8c547');
- P(LZ.food.x-3,LZ.food.y-2,7,3,'#c0392b');P(LZ.food.x-2,LZ.food.y-3,5,1,'#8a5a2b');P(LZ.water.x-3,LZ.water.y-2,7,3,'#2c6fa8');P(LZ.water.x-2,LZ.water.y-3,5,1,'#8fd3ff');
- plant(bx-8,sy+124)}
+const LZ=(()=>{const b=slot(0,2),o=slot(1,2);return {sx:o.sx,sy:o.sy,bsx:b.sx,bsy:b.sy,gx:b.sx+10,sofa:{x:b.sx+36,y:b.sy+117},food:{x:b.sx+58,y:b.sy+121},water:{x:b.sx+68,y:b.sy+121}}})();
+const corrX=LZ.gx,aisle=r=>slot(0,r).sy+125;
+function lounge(){const {sofa,food,water}=LZ;
+ P(sofa.x-11,sofa.y-4,22,7,'#7a3f6e');P(sofa.x-10,sofa.y-5,20,2,'#9a5a8c');P(sofa.x-9,sofa.y-2,18,3,'#c98fbd');
+ P(food.x-3,food.y-2,7,3,'#c0392b');P(food.x-2,food.y-3,5,1,'#8a5a2b');P(water.x-3,water.y-2,7,3,'#2c6fa8');P(water.x-2,water.y-3,5,1,'#8fd3ff')}
 // amizade
 const AFF={},akey=(a,b)=>[a.p.name,b.p.name].sort().join('|');
 const aff=(a,b)=>a===b?100:(AFF[akey(a,b)]??50);
@@ -992,16 +981,13 @@ function seatPt(e){return {x:e.d.x,y:e.d.y+8}}
 function exitPts(e){const r=e.p.r||0;return [seatPt(e),{x:e.d.x-26,y:e.d.y+8},{x:e.d.x-26,y:aisle(r)}]}
 const link=(r1,r2)=>r1===r2?[]:[{x:CX,y:aisle(r1)},{x:CX,y:aisle(r2)}];
 function routeTo(e,act,t){
- const r=e.p.r||0,out=exitPts(e);let tail=[];
- if(act==='visita'){const rt=t.p.r||0;tail=[...link(r,rt),{x:t.d.x-26,y:aisle(rt)},{x:t.d.x-26,y:t.d.y+8}]}
- else{tail=[...link(r,1),{x:corrX,y:aisle(1)},LZ.L0];if(act==='cafe')tail.push(LZ.coffee);else if(act==='mesa')tail.push(t)}
- return out.concat(tail)}
+ const r=e.p.r||0,out=exitPts(e);
+ if(t===boss)return out.concat([...link(r,1),{x:LZ.gx,y:aisle(1)},{x:LZ.gx,y:boss.d.y+8}]);
+ const rt=t.p.r||0;return out.concat([...link(r,rt),{x:t.d.x-26,y:aisle(rt)},{x:t.d.x-26,y:t.d.y+8}])}
 function goBreak(e){
- const away=traders.filter(x=>x.state!=='sit').length;if(away>=2)return;
- const r=Math.random();let act=r<.5?'cafe':r<.72?'mesa':'visita',t=null;
- if(act==='mesa'){const free=LZ.seats.filter(s=>!traders.some(x=>x.tgt===s));if(!free.length)act='cafe';else t=free[0]}
- if(act==='visita'){const o=traders.filter(x=>x!==e&&x.state==='sit');if(!o.length)act='cafe';else t=pickW(o,x=>aff(e,x)+10)}
- e.brk=act;e.tgt=t;e.path=routeTo(e,act,t);e.back=[...e.path].reverse();e.wx=e.path[0].x;e.wy=e.path[0].y;e.path.shift();e.state='walk';e.carry=false}
+ const away=traders.filter(x=>x.state!=='sit').length;if(away>=1)return;
+ const o=traders.filter(x=>x!==e&&x.state==='sit'),t=!o.length||Math.random()<.45?boss:pickW(o,x=>aff(e,x)+10);
+ e.brk='visita';e.tgt=t;e.path=routeTo(e,'visita',t);e.back=[...e.path].reverse();e.wx=e.path[0].x;e.wy=e.path[0].y;e.path.shift();e.state='walk';e.carry=false}
 function moveAlong(e,dt,sp){const p=e.path[0];if(!p)return true;const dx=p.x-e.wx,dy=p.y-e.wy,d=Math.hypot(dx,dy),st=sp*dt;
  if(Math.abs(dx)>Math.abs(dy)){e.face='side';e.dir=dx>0?1:-1}else e.face=dy>0?'down':'up';
  if(d<=st||d<.001){e.wx=p.x;e.wy=p.y;e.path.shift();return !e.path.length}e.wx+=dx/d*st;e.wy+=dy/d*st;return false}
@@ -1026,8 +1012,8 @@ function catStep(dt){
  const now=Date.now();
  if(cat.state==='sleep'){if(now<cat.next)return;const r=Math.random();
   if(r<.3)catGo([LZ.food],'eat');else if(r<.5)catGo([LZ.water],'drink');
-  else if(r<.75)catGo([{x:LZ.sx+14+Math.random()*(LZ.bx-LZ.sx-30),y:LZ.sy+50+Math.random()*40}],'look');
-  else{const e=pick(traders),r2=e.p.r||0;catGo([LZ.L0,{x:corrX,y:aisle(1)},...link(1,r2),{x:e.d.x-30,y:aisle(r2)},{x:e.d.x-30,y:e.d.y+22}],'look')}
+  else if(r<.75)catGo([{x:LZ.bsx+20+Math.random()*55,y:LZ.bsy+100+Math.random()*18}],'look');
+  else{const e=pick(traders),r2=e.p.r||0;catGo([{x:LZ.gx,y:LZ.sofa.y},{x:LZ.gx,y:aisle(1)},...link(1,r2),{x:e.d.x-30,y:aisle(r2)},{x:e.d.x-30,y:e.d.y+22}],'look')}
   cat.home=[...cat.path].reverse().slice(1).concat([{x:LZ.sofa.x,y:LZ.sofa.y}]);return}
  if(cat.state==='walk'){const p=cat.path[0];if(!p){cat.state=cat.then;cat.t=6+Math.random()*5;return}
   const dx=p.x-cat.x,dy=p.y-cat.y,d=Math.hypot(dx,dy),st=24*dt;if(Math.abs(dx)>.5)cat.dir=dx>0?1:-1;cat.f=Math.floor(T*10)%2;
@@ -1041,7 +1027,7 @@ function drawCatWalk(cx,cy,dir,f,down){cx=Math.round(cx);cy=Math.round(cy);const
  X(-9,-11+f,2,4,o);X(-8,-12+f,1,1,d)}
 function drawCatTop(){if(cat.state==='sleep'){drawCat(cat.x,cat.y);return}drawCatWalk(cat.x,cat.y,cat.dir,cat.state==='walk'?cat.f:0,cat.state==='eat'||cat.state==='drink')}
 // ---------- conta Demo da Binance: ordens de verdade na conta de teste ----------
-var DM={on:false,base:null,rate:0,usdt:0,usdc:0,info:{},err:'',bnb:0};
+var LOWV=0,LOWW=0;var DM={on:false,base:null,rate:0,usdt:0,usdc:0,info:{},err:'',bnb:0};
 async function signed(method,path,params){
  if(!DM.base||!/demo|testnet/i.test(DM.base))throw new Error('conta real bloqueada');
  const q=new URLSearchParams({...params,recvWindow:'10000',timestamp:String(Date.now())}).toString(),sig=await hmac(API_S,q);
@@ -1061,8 +1047,8 @@ async function enableDemo(base){if(DM.on&&DM.base===base){demoBal();return}DM.ba
 function feeUSDT(fills,sym,px){let f=0,base=0;(fills||[]).forEach(x=>{const c=+x.commission;if(x.commissionAsset==='USDT')f+=c;else if(x.commissionAsset===sym){base+=c;f+=c*(+x.price||px)}else if(x.commissionAsset==='BNB')f+=c*((M.BNB&&M.BNB.price)||600)});return {f,base}}
 async function demoBuy(e,sym,m,si,ti,zi,amt,hold){e.pos={sym,pending:true,demo:true,t0:T,amt,f:0};
  const inf=await symInfo(sym);if(!inf){e.pos=null;lastEvt=`${hm()} ${sym} não está disponível na conta Demo; ${e.p.name} pulou.`;e.wait=60;return}
- let usd=amt/DM.rate;if(usd<inf.minNot*1.05){if(e.bal/DM.rate>=inf.minNot*1.15)usd=inf.minNot*1.1;else{e.pos=null;e.act=`Valor abaixo do mínimo da Binance (US$ ${inf.minNot})`;e.wait=60;return}}
- if(usd>DM.usdt-1){e.pos=null;e.act='Sem saldo livre na Demo';e.wait=30;return}
+ let usd=amt/DM.rate;if(usd<inf.minNot*1.05){const bu=e.bal/DM.rate;if(bu>=inf.minNot*1.03)usd=Math.min(bu*.98,inf.minNot*1.1);else{e.pos=null;e.why=`valor baixo: a Binance pede no mínimo US$ ${inf.minNot} (≈${rs(inf.minNot*1.1*DM.rate)}) por compra`;LOWV=inf.minNot*1.1*DM.rate;e.act=`Valor abaixo do mínimo da Binance (US$ ${inf.minNot})`;e.wait=60;return}}
+ if(usd>DM.usdt-1){e.pos=null;e.why='sem saldo livre na conta Demo';e.act='Sem saldo livre na Demo';e.wait=30;return}
  e.pos={sym,pending:true,t0:T,amt,f:0,si,ti,zi,hold,demo:true};e.act=`Comprando ${sym} na Demo…`;
  try{const j=await signed('POST','/api/v3/order',{symbol:sym+'USDT',side:'BUY',type:'MARKET',quoteOrderQty:usd.toFixed(2),newOrderRespType:'FULL'});
   const qty=+j.executedQty,quote=+j.cummulativeQuoteQty;if(!(qty>0))throw new Error('ordem sem preenchimento');
@@ -1080,29 +1066,24 @@ async function demoSell(e,rEst){const p=e.pos;p.closing=true;
  catch(err){p.closing=false;p.fails=(p.fails||0)+1;DM.err=err.message;lastEvt=`${hm()} ${e.p.name}: a Demo recusou a venda de ${p.sym} (${err.message}).`;if(p.fails>=4){close(e,rEst);lastEvt+=' Desisti e fechei pelo preço estimado.'}}}
 // ---------- painel de operações ----------
 var TL=[],EQ=[],SYMR={},opsTab='a';
-const opsP=box(LZ.bx+3,LZ.sy+13,SW-LZ.bx+LZ.sx-8,115,'#8cc6c0','ops');
-opsP.innerHTML='<div class="ph"><span class="tabs" title="Operações"><button type="button" data-t="a" class="on">Abertas</button><button type="button" data-t="u">Últimas</button><button type="button" data-t="d">Resultado</button></span></div><div class="obody"></div>';
-const opsB=opsP.querySelector('.obody');
-opsP.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{opsTab=b.dataset.t;opsP.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));renderOps()}));
+const opsP=box(LZ.sx+4,LZ.sy+13,SW-8,115,'#8cc6c0','ops');
+opsP.innerHTML='<div class="ph"><span>Operações</span><em class="osum"></em></div><div class="ogrid"><div class="ocol"><b class="oh">Abertas agora</b><div class="oa"></div><b class="oh">Últimas</b><div class="ou"></div></div><div class="ocol"><b class="oh">Resultado</b><div class="od"></div><canvas class="eq"></canvas></div></div>';
+const oA=opsP.querySelector('.oa'),oU=opsP.querySelector('.ou'),oD=opsP.querySelector('.od'),oC=opsP.querySelector('.eq'),oS=opsP.querySelector('.osum');
 function orow(cells){const r=document.createElement('div');r.className='orow';cells.forEach(([t,c])=>r.append(el('span',t,c)));return r}
 let eqT=0;
 function renderOps(){
  const now=Date.now(),tot=traders.reduce((s,e)=>s+e.bal+e.saved+(e.pos&&e.pos.entry?e.pos.amt*(M[e.pos.sym].price/e.pos.entry-1):0),0);
  if(now-eqT>10000){eqT=now;EQ.push(tot);if(EQ.length>180)EQ.shift()}
- if(opsTab==='a'){const op=traders.filter(e=>e.pos);
-  opsB.replaceChildren(...(op.length?op.map(e=>{const p=e.pos,m=M[p.sym];if(!p.entry)return orow([[e.p.name,''],[p.sym,''],['comprando…','pz'],['','']]);const r=m.price/p.entry-1,v=p.amt*r-p.f;
-   return orow([[e.p.name,''],[p.sym+(p.demo?' ·D':''),''],[(r>=0?'+':'')+fmt(r*100,2)+'%',r>=0?'up':'dn'],[brl(v),v>=0?'up':'dn']])}):[el('div','Ninguém comprado agora.','mut')]))}
- else if(opsTab==='u'){opsB.replaceChildren(...(TL.length?TL.slice(0,12).map(x=>orow([[x.t,'mut'],[x.who,''],[x.sym+(x.demo?' ·D':''),''],[brl(x.v),x.v>=0?'up':'dn']])):[el('div','Nenhuma operação ainda.','mut')]))}
- else{const n=TL.length,w=TL.filter(x=>x.v>0).length,res=TL.reduce((s,x)=>s+x.v,0),fee=TL.reduce((s,x)=>s+x.fee,0),ss=Object.entries(SYMR).sort((a,b)=>b[1]-a[1]);
-  const c=document.createElement('canvas');c.className='eq';
-  opsB.replaceChildren(orow([['Operações',''],[String(n),''],['Acerto',''],[n?Math.round(w/n*100)+'%':'–','']]),orow([['Resultado',''],[brl(res),res>=0?'up':'dn'],['Taxas',''],['−'+rs(fee),'dn']]),
-   orow([['Melhor',''],[ss.length?ss[0][0]:'–','up'],['Pior',''],[ss.length?ss[ss.length-1][0]:'–','dn']]),c);
-  requestAnimationFrame(()=>{const d=devicePixelRatio||1,w2=c.clientWidth,h2=c.clientHeight;if(!w2||!h2)return;c.width=w2*d;c.height=h2*d;const g=c.getContext('2d');g.scale(d,d);g.fillStyle='#120d0a';g.fillRect(0,0,w2,h2);
+ const op=traders.filter(e=>e.pos);
+ oA.replaceChildren(...(op.length?op.map(e=>{const p=e.pos,m=M[p.sym];if(!p.entry)return orow([[e.p.name,''],[p.sym,''],['comprando…','pz'],['','']]);const r=m.price/p.entry-1,v=p.amt*r-p.f;
+   return orow([[e.p.name,''],[p.sym+(p.demo?' ·Demo':''),''],[(r>=0?'+':'')+fmt(r*100,2)+'%',r>=0?'up':'dn'],[brl(v),v>=0?'up':'dn']])}):[el('div','Ninguém comprado agora.','mut')]));
+ oU.replaceChildren(...(TL.length?TL.slice(0,5).map(x=>orow([[x.t,'mut'],[x.who,''],[x.sym+(x.demo?' ·Demo':''),''],[brl(x.v),x.v>=0?'up':'dn']])):[el('div','Nenhuma operação ainda.','mut')]));
+ const n=TL.length,w=TL.filter(x=>x.v>0).length,res=TL.reduce((s,x)=>s+x.v,0),fee=TL.reduce((s,x)=>s+x.fee,0),ss=Object.entries(SYMR).sort((a,b)=>b[1]-a[1]);
+ oS.textContent=`${n} operações · acerto ${n?Math.round(w/n*100)+'%':'–'}`;
+ oD.replaceChildren(orow([['Resultado',''],[brl(res),res>=0?'up':'dn'],['Taxas',''],['−'+rs(fee),'dn']]),orow([['Melhor',''],[ss.length?ss[0][0]:'–','up'],['Pior',''],[ss.length?ss[ss.length-1][0]:'–','dn']]));
+ {const c=oC,d=devicePixelRatio||1,w2=c.clientWidth,h2=c.clientHeight;if(!w2||!h2)return;if(c.width!==Math.round(w2*d)){c.width=Math.round(w2*d);c.height=Math.round(h2*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#120d0a';g.fillRect(0,0,w2,h2);
    if(EQ.length<2){g.fillStyle='#8a7a6a';g.font='11px sans-serif';g.fillText('Curva do saldo aparece em instantes',4,14);return}
-   const lo=Math.min(...EQ),hi=Math.max(...EQ),rg=hi-lo||1;g.strokeStyle=EQ[EQ.length-1]>=EQ[0]?'#4fd17f':'#ff6a5c';g.lineWidth=1.5;g.beginPath();EQ.forEach((v,i)=>{const x=i/(EQ.length-1)*w2,y=h2-3-(v-lo)/rg*(h2-6);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()})}}
-
-
-
+   const lo=Math.min(...EQ),hi=Math.max(...EQ),rg=hi-lo||1;g.strokeStyle=EQ[EQ.length-1]>=EQ[0]?'#4fd17f':'#ff6a5c';g.lineWidth=1.5;g.beginPath();EQ.forEach((v,i)=>{const x=i/(EQ.length-1)*w2,y=h2-3-(v-lo)/rg*(h2-6);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
 // ---------- saque por Pix: só abre a Binance; o app não saca ----------
 $('b-pix').addEventListener('click',()=>{try{$('x-pix').value=localStorage.getItem('mesa-pix')||''}catch(e){}$('x-out').textContent='';
  const sv=traders.reduce((s,x)=>s+x.saved,0);
