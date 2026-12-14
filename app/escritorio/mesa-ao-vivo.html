@@ -33,6 +33,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .plate{position:absolute;transform:translate(-50%,-50%);font:700 clamp(9px,calc(var(--u) * 5.32),13px)/1 "Pixelify Sans",monospace;color:#16100c;background:var(--c);padding:2px 4px;border-radius:2px;white-space:nowrap}
 .plate.flash,.pan.flash{animation:fl .5s 4}
 @keyframes fl{50%{filter:brightness(1.8)}}
+.rtip{position:absolute;transform:translate(-50%,-100%);z-index:9;pointer-events:none;white-space:pre;font:500 clamp(10px,calc(var(--u) * 5.6),13px)/1.25 "Pixelify Sans",monospace;background:#1b130ff0;color:#fff;padding:4px 7px;border-radius:4px;border:1px solid #5a4a3a}
 .pnl{position:absolute;transform:translate(-50%,-100%);font:700 clamp(10px,calc(var(--u) * 6.16),15px) "Pixelify Sans",monospace;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000;animation:rise 1.5s ease-out forwards}
 @keyframes rise{to{transform:translate(-50%,-280%);opacity:0}}
 .pan{position:absolute;background:#18110dee;border:2px solid var(--c);border-radius:6px;padding:calc(var(--u) * 2.8) calc(var(--u) * 3.92);font:clamp(9px,calc(var(--u) * 5.6),14px)/1.3 "Nunito Sans",sans-serif;color:var(--ink);display:flex;flex-direction:column;gap:calc(var(--u) * 1.4);overflow:hidden}
@@ -416,8 +417,6 @@ function bg(){
  const night=!(h>=6&&h<19);
  for(let y=0;y<H;y+=6){const r=(y/6)|0;P(0,y,W,6,r%2?'#c89a6a':'#c0915f');P(0,y,W,1,'#b5875a');for(let x=(r%3)*16;x<W;x+=48)P(x,y,1,6,'#a77a4c')}
  traders.forEach(e=>{const {sx,sy}=tslot(e.p);baia(sx,sy,HW-2,e.p.col);plant(sx+52,sy+106);P(sx+60,sy+99,7,7,'#6d7480');P(sx+60,sy+99,7,1,'#8a929e')});
- {const y0=slot(0,0).sy+111,y1=slot(0,1).sy+131;P(CX-10,y0,20,y1-y0,'#9c7046');P(CX-10,y0,1,y1-y0,'#7d5634');P(CX+9,y0,1,y1-y0,'#7d5634');for(let y=y0+20;y<y1-20;y+=26)P(CX-1,y,2,12,'#b8895a')}
- [0,1].forEach(r=>{const y=slot(0,r).sy+111;P(2,y,W-4,20,'#9c7046');P(2,y,W-4,1,'#7d5634');P(2,y+19,W-4,1,'#7d5634');for(let x=10;x<W;x+=26)P(x,y+9,12,2,'#b8895a')});
  {const {sx,sy}=slot(0,2);baia(sx,sy,SW-2,'#d9a0cf');plant(sx+12,sy+124)}
  lounge();
  {const {sx,sy}=slot(2,2);baia(sx,sy,SW-2,'#e8c547');}
@@ -443,7 +442,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='29';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='30';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -658,6 +657,7 @@ function reject(e,why){
  const cand=STR.filter(x=>!e.tried.has(x.n));
  if(!/equipe/.test(why))evt('reprov',e,{velha:old.n,motivo:why,nova:null});if(!cand.length){e.stopped=true;e.plate.textContent='Parado';lastEvt=`${hm()} ${e.p.name} testou as ${STR.length} estratégias e nenhuma passou. Parou para não perder mais.`;flash(e.pan);return}
  const busy=new Set(traders.filter(x=>x!==e&&!x.stopped).map(x=>x.s.n)),fresh=cand.filter(x=>!x.tr&&!x.no.length&&!busy.has(x.n)),known=cand.filter(x=>x.tr>4),nx=fresh.length?fresh[0]:known.length&&Math.random()<.5?known.sort((a,b)=>b.pnl/b.tr-a.pnl/a.tr)[0]:pick(cand),viaBia=!!fresh.length;
+ {const ap=x=>ROBS.find(r=>r.s===x&&r.q.phase==='aprovada'),own=cand.find(x=>ROBS.some(r=>r.e===e&&r.s===x&&r.q.phase==='aprovada')),rb=own||cand.find(ap);if(rb){const by=ap(rb)||{e,j:0};e.s=rb;e.tried.add(rb.n);e.sp=0;e.q=newQ();lastEvt=`${hm()} ${old.n} reprovada para ${e.p.name}: ${why}. Pegou ${rb.n}, aprovada pelo robô ${by.j+1} ${by.e===e?'dele':'do '+by.e.p.name}.`;flash(e.pan);renderStr();return}}
  e.s=nx;e.tried.add(nx.n);e.sp=0;e.q=newQ();{const q2=EVQ.find(x=>x.e===e&&x.type==='reprov');if(q2)q2.info.nova=nx.n}
  lastEvt=`${hm()} ${old.n} reprovada para ${e.p.name}: ${why}. ${viaBia?`A Bia passou a próxima da lista: ${nx.n}.`:`Agora testa ${nx.n}.`}`;flash(e.pan);if(viaBia)flash(boss.pan);renderStr()}
 function flash(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
@@ -877,6 +877,11 @@ async function onReprov(ev){
  const r1=await talk(h,`Sua estratégia ${ev.info.velha} foi reprovada pelo método (${ev.info.motivo})${ev.info.nova?` e agora você vai testar ${ev.info.nova}`:' e você parou'}. Comente com a sala em voz alta, natural.`,'{"fala":"..."}',{seus_dados:brief(h)},'Bora pra próxima, fazer o quê.');
  if(Math.random()<.55){const a=pickQ([...traders.filter(x=>x!==h),boss]);await talk(a,`${h.p.name} disse: "${r1.fala}". Se quiser, responda como colega, natural.`,'{"fala":"..."}',{seus_dados:dataOf(a),colega:brief(h)},'Acontece, véi.',h)}
  await closeQ();logThread(`${h.p.name} comentou a estratégia reprovada`,entry)}
+async function onRobo(ev){
+ const h=ev.e,o=traders.filter(x=>x!==h),entry={ideas:[]};
+ const r1=await talk(h,`Seu robô ${ev.info.j} acabou de APROVAR a estratégia ${ev.info.s} (passou no teste e na validação, ${ev.info.n} operações, ${ev.info.res} com R$ 100 de teste). Conte para a equipe, natural, e diga que quem tiver estratégia reprovada pode pegar essa.`,'{"fala":"..."}',{seus_dados:brief(h)},`Galera, meu robô ${ev.info.j} aprovou ${ev.info.s}. Quem precisar, pega essa.`);
+ const a=pickQ(o);if(a){const r2=await talk(a,`${h.p.name} disse: "${r1.fala}". Responda como colega e diga se vai usar ${ev.info.s} quando a sua estratégia for reprovada.`,'{"fala":"...","aceita":true}',{seus_dados:dataOf(a),colega:brief(h)},`Boa, ${h.p.name}! Se a minha cair, vou nessa.`,h);addAff(a,h,3)}
+ await closeQ();logThread(`${h.p.name} passou para a equipe a estratégia que o robô aprovou`,entry)}
 async function onHora(ev){
  const h=ev.e;await talk(h,`Você decidiu não operar agora (${ev.info.hora}h), porque seus dados mostram que esse horário costuma ser ruim para você. Comente com a sala, natural.`,'{"fala":"..."}',{seus_dados:brief(h)},'Esse horário é zica pra mim, vou dar um tempo.');
  await closeQ();logThread(`${h.p.name} parou por causa do horário`,{ideas:[]})}
@@ -924,7 +929,7 @@ function chatTick(){
  const ev=biaDue||(due&&shy&&CHS.lastEv)?null:EVQ.shift();if(!ev&&!biaDue&&(waiting||!due))return;CHS.lastEv=!!ev;
  CHS.busy=true;TH=[];chatStatus();
  const tk=ev&&(ev.type==='visita'||ev.type==='copa')?[ev.e,ev.info.pt]:[];tk.forEach(x=>x.talking=true);
- const run=!ev&&biaDue?biaTalk():ev?{meta:onMeta,perda:onPerda,reprov:onReprov,hora:onHora,visita:v=>meeting(v.e,v.info.pt),copa:v=>meeting(v.e,v.info.pt)}[ev.type](ev):meeting();
+ const run=!ev&&biaDue?biaTalk():ev?{meta:onMeta,perda:onPerda,reprov:onReprov,robo:onRobo,hora:onHora,visita:v=>meeting(v.e,v.info.pt),copa:v=>meeting(v.e,v.info.pt)}[ev.type](ev):meeting();
  run.then(()=>{CHS.next=Date.now()+15000;if(!ev){CHS.lastNews=TL.length+passes;CHS.lastNT=Date.now();if(CFG.agr)CHS.nextR=Date.now()+180000}if(!ev&&!biaDue)CHS.nextR=Date.now()+(CFG.agr?180000:60000)})
  .catch(err=>{if(err&&err.quiet){CHS.next=Date.now()+30000;if(TH&&TH.length)logThread('Conversa curta',{ideas:[]});TH=null;return}setErr(err);CHS.next=Date.now()+120000;EVQ.length=0})
  .finally(async()=>{while(sqBusy||SQ.length)await sleep(500);tk.forEach(x=>x.talking=false);CHS.busy=false;chatStatus()})}
@@ -987,9 +992,10 @@ $('o-chat').addEventListener('change',ev=>{CH.on=ev.target.checked;saveCh();if(C
 $('o-model').addEventListener('change',ev=>{const v=ev.target.value.trim();if(!/^[\w.:\/-]{1,80}$/.test(v)){ev.target.value=CH.model;return}CH.model=v;saveCh();CHS.st='';CHS.warned=false;CHS.next=0;chatStatus()});
 $('b-ia').addEventListener('click',()=>{if(!CHS.busy){CHS.busy=true;testIA().finally(()=>{CHS.busy=false})}});
 const STR_OUT=[['Vender a descoberto (apostar na queda)','na Binance Brasil só dá para comprar e vender o que você tem'],['Alavancagem, margem e futuros','bloqueados para brasileiros na Binance; e multiplicam o risco'],['Proteção (hedge)','precisa apostar na queda, que o mercado à vista não deixa'],['Arbitragem entre corretoras','a mesa usa só a Binance; e a diferença some antes de chegar'],['Grade de ordens (grid)','precisa de várias ordens paradas no livro; fica para uma próxima etapa'],['Compra programada (DCA) e segurar por anos','é para longo prazo, não para operar no dia'],['Notícias e análise fundamentalista','a mesa não lê notícias; só olha preço e volume'],['Dados da blockchain (on-chain)','precisa de outra fonte de dados paga'],['Ondas de Elliott, Wyckoff, Smart Money','dependem de interpretação de quem olha; não viram regra exata'],['Copiar outros traders','não temos acesso às operações de outras pessoas'],['Dobrar após perda (martingale)','já existe como o botão 🔥 Recuperar']];
-function strStatus(s){const now=traders.filter(x=>x.s===s&&!x.stopped);if(now.length)return {c:'now',t:'testando: '+now.map(x=>`${x.p.name} (${x.q.phase==='teste'?`teste ${x.q.n}/${MIN}`:x.q.phase==='validação'?`validação ${x.q.vn}/${MIN}`:'aprovada ✓'})`).join(', ')};
+function strStatus(s){const rs=(typeof ROBS!=='undefined'?ROBS:[]).filter(r=>r.s===s),rt=rs.length?' · robôs: '+rs.map(r=>`${r.e.p.name} ${r.j+1} (${r.q.phase==='teste'?`teste ${r.q.n}/${RMIN}`:r.q.phase==='validação'?`validação ${r.q.vn}/${RMIN}`:'aprovada ✓'})`).join(', '):'';const st=strStatus0(s);st.t+=rt;if(!st.c&&rs.length)st.c='now';return st}
+function strStatus0(s){const now=traders.filter(x=>x.s===s&&!x.stopped);if(now.length)return {c:'now',t:'testando: '+now.map(x=>`${x.p.name} (${x.q.phase==='teste'?`teste ${x.q.n}/${MIN}`:x.q.phase==='validação'?`validação ${x.q.vn}/${MIN}`:'aprovada ✓'})`).join(', ')};
  if(s.ok.length)return {c:'ok',t:'aprovada por '+s.ok.join(', ')};if(s.no.length)return {c:'no',t:'reprovada por '+s.no.join(', ')};return {c:'',t:'na fila'}}
-function renderStr(){const b=document.getElementById('b-str');if(b){const t=STR.filter(s=>s.tr||s.ok.length||s.no.length).length;b.textContent=`📋 ${t}/${STR.length}`}
+function renderStr(){const b=document.getElementById('b-str');if(b){const t=STR.filter(s=>s.tr||s.rt||s.ok.length||s.no.length).length;b.textContent=`📋 ${t}/${STR.length}`}
  const ol=document.getElementById('s-list');if(!ol||!document.getElementById('modal5').classList.contains('on'))return;
  ol.replaceChildren(...STR.map((s,i)=>{const li=document.createElement('li'),st=strStatus(s),h=el('b',`${i+1}. ${s.n}${s.bia?'':' (original)'}`);li.append(h,el('span',s.d+(s.src?` · ${s.src}`:'')),el('span',st.t+(s.tr?` · ${s.tr} operações, acerto ${Math.round(s.w/s.tr*100)}%, ${brl(s.pnl)}`:''),'st '+st.c));return li}));
  document.getElementById('s-out').replaceChildren(...STR_OUT.map(([a,b])=>{const li=document.createElement('li');li.append(el('b',a+': '),document.createTextNode(b));return li}))}
@@ -1109,7 +1115,7 @@ function moveAlong(e,dt,sp){const p=e.path[0];if(!p)return true;const dx=p.x-e.w
 function lifeStep(dt){
  const now=Date.now();
  traders.forEach(e=>{if(e.mug>0)e.mug-=dt;
-  if(e.state==='sit'){if(now>=e.nextBreak&&!e.pos){goBreak(e);e.nextBreak=now+360000+Math.random()*360000}return}
+  if(e.state==='sit')return;
   if((e.state==='walk'||e.state==='ret')&&(e.mt=(e.mt||0)+dt)>45){e.state='sit';e.tgt=null;e.mt=0;e.path=[];return}
   if(e.state==='walk'){if(moveAlong(e,dt,30)){e.mt=0;e.state='stay';e.stayT=e.brk==='cafe'?9:e.brk==='wc'?7:12;e.face='down';
     if(e.brk==='visita'&&e.tgt){addAff(e,e.tgt,3);evt('visita',e,{pt:e.tgt})}
@@ -1128,7 +1134,7 @@ function catStep(dt){
  if(cat.state==='sleep'){if(now<cat.next)return;const r=Math.random();
   if(r<.3)catGo([LZ.food],'eat');else if(r<.5)catGo([LZ.water],'drink');
   else if(r<.75)catGo([{x:LZ.bsx+20+Math.random()*55,y:LZ.bsy+100+Math.random()*18}],'look');
-  else{const e=pick(traders),r2=e.p.r||0;catGo([{x:LZ.gx,y:LZ.sofa.y},{x:LZ.gx,y:aisle(1)},...link(1,r2),{x:e.d.x-30,y:aisle(r2)},{x:e.d.x-30,y:e.d.y+22}],'look')}
+  else catGo([{x:LZ.bsx+20+Math.random()*55,y:LZ.bsy+100+Math.random()*18}],'look');
   cat.home=[...cat.path].reverse().slice(1).concat([{x:LZ.sofa.x,y:LZ.sofa.y}]);return}
  if(cat.state==='walk'){const p=cat.path[0];if(!p){cat.state=cat.then;cat.t=6+Math.random()*5;return}
   const dx=p.x-cat.x,dy=p.y-cat.y,d=Math.hypot(dx,dy),st=24*dt;if(Math.abs(dx)>.5)cat.dir=dx>0?1:-1;cat.f=Math.floor(T*10)%2;
@@ -1141,6 +1147,66 @@ function drawCatWalk(cx,cy,dir,f,down){cx=Math.round(cx);cy=Math.round(cy);const
  const hy=down?-6:-10;X(4,hy,6,5,o);X(4,hy-1,2,1,o);X(8,hy-1,2,1,o);X(8,hy+2,1,1,'#2f8a3a');X(9,hy+3,1,1,'#e88a8a');
  X(-9,-11+f,2,4,o);X(-8,-12+f,1,1,d)}
 function drawCatTop(){if(cat.state==='sleep'){drawCat(cat.x,cat.y);return}drawCatWalk(cat.x,cat.y,cat.dir,cat.state==='walk'?cat.f:0,cat.state==='eat'||cat.state==='drink')}
+// ---------- robôs: 10 por trader (40), cada um testa uma estratégia da lista com dinheiro de teste ----------
+// Dinheiro de mentira (R$ 100 por robô), preço real, taxa 0,1% por lado. Não usa o Liberado nem a conta Demo.
+const RB=100,RMIN=10,ROBS=[],RPERF={ms:0,n:0,dms:0,dn:0};
+const robName=r=>`robô ${r.j+1} do ${r.e.p.name}`;
+function robNewQ(){return {n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0}}
+function robPickStrat(r){const busy=new Set(ROBS.filter(x=>x!==r&&x.s).map(x=>x.s.n)),no=s=>s.rno&&s.rno.length,ok=s=>s.rok&&s.rok.length,
+ fresh=STR.filter(s=>!no(s)&&!ok(s)&&!busy.has(s.n)&&!r.tried.has(s.n));if(fresh.length)return fresh[0];
+ const left=STR.filter(s=>!r.tried.has(s.n)&&!busy.has(s.n));if(left.length)return left.sort((a,b)=>(a.rt||0)-(b.rt||0))[0];
+ r.tried.clear();r.si=(r.si+1)%ARMS.stop.length;r.ti=(r.ti+3)%ARMS.take.length;return STR.slice().sort((a,b)=>(b.rpnl||0)-(a.rpnl||0))[0]}
+function robInit(){ROBS.length=0;STR.forEach(s=>{s.rok=[];s.rno=[];s.rt=0;s.rpnl=0});
+ traders.forEach((e,i)=>{for(let j=0;j<10;j++){const g=i*10+j,r={e,j,g,s:null,si:g%ARMS.stop.length,ti:(g>>2)%ARMS.take.length,bal:RB,n:0,w:0,net:0,q:robNewQ(),pos:null,wait:1+g*.15,k:j,tried:new Set(),blk:{},lz:{},hist:[],cool:0,ph:Math.random()*6};
+  r.s=g<STR.length?STR[g]:robPickStrat(r);r.tried.add(r.s.n);ROBS.push(r)}})}
+function robRes(r){let v=r.bal-RB;if(r.pos){const m=M[r.pos.sym];if(m&&m.price)v+=r.pos.amt*(m.price/r.pos.entry-1)-r.pos.f-r.pos.amt*FEE}return v}
+function robReject(r,why){const s=r.s,tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rno.includes(tag))s.rno.push(tag);if(!s.no.includes(tag))s.no.push(tag);
+ const nx=robPickStrat(r);r.s=nx;r.tried.add(nx.n);r.q=robNewQ();r.bal=RB;r.hist=[];r.lz={};r.blk={};renderStr()}
+function robClose(r,ret){const p=r.pos,f2=p.amt*(1+ret)*FEE,v=p.amt*ret-p.f-f2;r.pos=null;r.bal+=v;r.n++;r.net+=v;if(v>0)r.w++;r.hist.push(v);if(r.hist.length>6)r.hist.shift();
+ const s=r.s;s.rt=(s.rt||0)+1;s.rpnl=(s.rpnl||0)+v;r.wait=2+Math.random()*2;
+ if(v<0){r.lz[p.sym]=(r.lz[p.sym]||0)+1;if(r.lz[p.sym]>=2){r.blk[p.sym]=Date.now()+30*60000;r.lz[p.sym]=0}}else r.lz[p.sym]=0;
+ if(v<0&&r.hist.length>=3&&r.hist.slice(-3).every(x=>x<0))r.cool=Date.now()+10*60000;
+ const q=r.q;q.n++;q.net+=v;if(v>0)q.w++;q.peak=Math.max(q.peak,q.net);q.dd=Math.max(q.dd,q.peak-q.net);
+ if(r.bal<=RB*(1-PROT_T))return robReject(r,'perdeu 20% do dinheiro de teste');
+ if(q.dd>RB*.08)return robReject(r,'caiu mais de 8%');
+ if(q.phase==='teste'){if(q.n>=RMIN){if(q.net>0)q.phase='validação';else robReject(r,'teste no negativo')}}
+ else if(q.phase==='validação'){q.vn++;q.vnet+=v;if(q.vn>=RMIN){if(q.vnet>0){q.phase='aprovada';const tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rok.includes(tag))s.rok.push(tag);if(!s.ok.includes(tag))s.ok.push(tag);
+   lastEvt=`${hm()} ${r.e.p.name}: o robô ${r.j+1} aprovou ${s.n} (teste e validação no lucro). ${r.e.p.name} vai passar para a equipe.`;flash(r.e.pan);renderStr();evt('robo',r.e,{s:s.n,j:r.j+1,n:q.n+q.vn,res:brl(r.bal-RB)})}else robReject(r,'validação no negativo')}}
+ else if(q.phase==='aprovada'){q.rn++;q.rnet+=v;if(q.rn>=RMIN){if(q.rnet<0)robReject(r,'piorou depois de aprovada');else{q.rn=0;q.rnet=0}}}}
+function robStep(r,dt){
+ if(r.pos){const m=M[r.pos.sym];if(!m||!m.price)return;const ret=m.price/r.pos.entry-1;
+  if(T-r.pos.t0>=r.pos.hold||ret>=ARMS.take[r.ti]/100||ret<=-ARMS.stop[r.si]/100)robClose(r,ret);return}
+ if(waiting||paused||dayStop||r.cool>Date.now())return;r.wait-=dt;if(r.wait>0)return;r.wait=1.5+Math.random();
+ const coins=r.e.coins,sym=coins[r.k++%coins.length],m=M[sym];if(!m||!m.candles||m.candles.length<8||!m.price)return;
+ if((r.blk[sym]||0)>Date.now()||volOf(sym)<2*FEE)return;
+ const cs=m.candles,lc=cs[cs.length-1],c15=cs[Math.max(0,cs.length-16)];if(lc&&c15&&(lc.c/c15.o-1)*100>3||(m.ch||0)>25)return;
+ if(!signal(r.s.n,m))return;
+ const fr=r.q.phase==='aprovada'?.5:r.q.phase==='validação'?.25:.1,amt=r.bal*fr;
+ r.pos={sym,entry:m.price,t0:T,amt,f:amt*FEE,hold:60+Math.random()*240}}
+let robAcc=0;
+function robTick(dt){robAcc+=dt;if(robAcc<.5)return;const d=robAcc;robAcc=0;const t0=performance.now();ROBS.forEach(r=>{try{robStep(r,d)}catch(x){}});RPERF.ms+=performance.now()-t0;RPERF.n++}
+// desenho: 3 figurinhas prontas (verde, vermelho, branco), copiadas 40 vezes por quadro
+const RSPR=(()=>{const mkS=(body,dark,eye)=>{const c=document.createElement('canvas');c.width=9;c.height=11;const g=c.getContext('2d'),R=(x,y,w,h,k)=>{g.fillStyle=k;g.fillRect(x,y,w,h)};
+ R(4,0,1,2,'#3a3f4a');R(3,0,3,1,dark);R(1,2,7,5,body);R(1,6,7,1,dark);R(2,3,2,2,eye);R(5,3,2,2,eye);R(0,3,1,3,dark);R(8,3,1,3,dark);R(2,7,5,3,body);R(2,9,5,1,dark);R(3,8,3,1,dark);R(2,10,2,1,'#2a2e36');R(5,10,2,1,'#2a2e36');return c};
+ return {up:mkS('#4fd16b','#2a8f43','#0f3d1c'),dn:mkS('#ef5b5b','#a83232','#4a0f0f'),z:mkS('#f2f2f2','#a9aeb8','#2b2f3a')}})();
+function robPos(r){const {sx,sy}=tslot(r.e.p);return {x:sx+8+r.j*13,y:sy+114}}
+function drawRobots(){const t0=performance.now();ROBS.forEach(r=>{const v=robRes(r),k=v>.005?'up':v<-.005?'dn':'z',{x,y}=robPos(r);
+ P(x,y+11,9,1,'rgba(0,0,0,.18)');ctx.drawImage(RSPR[k],x,y);if(r.pos&&!RM&&Math.floor(T*2+r.ph)%2)P(x+4,y,1,1,'#ffd766')});RPERF.dms+=performance.now()-t0;RPERF.dn++}
+// dica ao passar o mouse
+const rtip=mk('rtip',null,null);rtip.style.display='none';
+stage.addEventListener('mousemove',ev=>{const b=cv.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*W,y=(ev.clientY-b.top)/b.height*H;
+ const r=ROBS.find(r=>{const p=robPos(r);return x>=p.x-1&&x<=p.x+10&&y>=p.y-1&&y<=p.y+12});if(!r){rtip.style.display='none';return}
+ const v=robRes(r),q=r.q,ph=q.phase==='teste'?`teste ${q.n}/${RMIN}`:q.phase==='validação'?`validação ${q.vn}/${RMIN}`:'aprovada ✓';
+ rtip.textContent=`${r.e.p.name} · robô ${r.j+1}\n${r.s.n} (${ph})\n${r.pos?'comprado em '+r.pos.sym:'esperando sinal'} · ${r.n} operações\nResultado: ${brl(v)} de R$ 100 de teste`;
+ const p=robPos(r);rtip.style.left=pct(p.x+4);rtip.style.top=pcy(p.y-2);rtip.style.display=''});
+stage.addEventListener('mouseleave',()=>rtip.style.display='none');
+function robSave(){try{localStorage.setItem('mesa-rob',JSON.stringify({v:1,r:ROBS.map(r=>({s:r.s.n,si:r.si,ti:r.ti,bal:r.bal,n:r.n,w:r.w,net:r.net,q:r.q,tried:[...r.tried],hist:r.hist})),s:STR.map(s=>({n:s.n,rok:s.rok,rno:s.rno,rt:s.rt,rpnl:s.rpnl}))}))}catch(x){}}
+function robLoad(){try{const st=JSON.parse(localStorage.getItem('mesa-rob')||'null');if(!st||st.v!==1||!Array.isArray(st.r)||st.r.length!==ROBS.length)return;
+ (st.s||[]).forEach(x=>{const s=STR.find(y=>y.n===x.n);if(s)Object.assign(s,{rok:x.rok||[],rno:x.rno||[],rt:x.rt||0,rpnl:x.rpnl||0})});
+ st.r.forEach((o,i)=>{const r=ROBS[i],s=STR.find(y=>y.n===o.s);if(!s)return;Object.assign(r,{s,si:o.si,ti:o.ti,bal:o.bal,n:o.n,w:o.w,net:o.net,q:o.q||robNewQ(),tried:new Set(o.tried||[s.n]),hist:o.hist||[]})})}catch(x){}}
+robInit();robLoad();setInterval(robSave,20000);addEventListener('pagehide',robSave);addEventListener('beforeunload',robSave);
+document.getElementById('b-reset').addEventListener('click',()=>{try{localStorage.removeItem('mesa-rob')}catch(x){}robInit()});
+self.__rob={ROBS,RPERF};
 // ---------- conta Demo da Binance: ordens de verdade na conta de teste ----------
 var LOWV=0,LOWW=0;var DM={on:false,base:null,rate:0,usdt:0,usdc:0,info:{},err:'',bnb:0};
 async function signed(method,path,params){
@@ -1284,8 +1350,8 @@ function frame(now){
  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;T+=dt;acc+=dt;
  if(ready){sc-=dt;if(sc<=0){sc=10;scout()}traders.forEach(e=>stepTrader(e,dt))}
  if(cat.awake>0)cat.awake-=dt;
- lifeStep(dt);
- bg();desks.forEach(drawDesk);drawBoss();
+ lifeStep(dt);if(ready)robTick(dt);
+ bg();desks.forEach(drawDesk);drawBoss();drawRobots();
  {const m=ctx;ctx=ctxTop;ctx.clearRect(0,0,W,H);drawWalkers();drawCatTop();ctx=m}
  cat.tag.style.left=pct(cat.x+5);cat.tag.style.top=pcy(cat.y-(cat.state==='sleep'?11:18));
  traders.forEach(e=>{const a=e.state!=='sit';e.tagEl.style.left=pct(a?e.wx:e.d.x);e.tagEl.style.top=pcy((a?e.wy-24:e.d.y-18))});
