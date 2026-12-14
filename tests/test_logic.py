@@ -60,8 +60,9 @@ def test_config_botao(tmp_path):
 
 def test_codigo_sem_modulos_antigos():
     app = Path(__file__).resolve().parents[1] / "app"
-    src = (app / "main.py").read_text(encoding="utf-8") + (app / "button.py").read_text(encoding="utf-8")
-    for old in ("assistant", "faster_whisper", "webrtcvad", "sounddevice", "llm", "panel", "win32gui"):
+    src = (app / "main.py").read_text(encoding="utf-8")
+    assert not (app / "tts.py").exists() and not (app / "button.py").exists()  # 3.0: sem leitura em voz
+    for old in ("assistant", "faster_whisper", "webrtcvad", "sounddevice", "llm", "panel", "win32gui", "tts", "button"):
         assert f"import {old}" not in src
 
 
