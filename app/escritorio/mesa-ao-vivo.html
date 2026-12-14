@@ -1214,10 +1214,30 @@ function micStop(){if(rec){try{rec.abort()}catch(e){}rec=null}$('b-mic').classLi
 function hushAll(){if('speechSynthesis' in window)speechSynthesis.cancel()}
 function dayTxt(e){if(e===boss){const tot=traders.reduce((s,x)=>s+x.bal+x.saved-STAKE,0),b=[...traders].sort((a,c)=>(c.bal+c.saved)-(a.bal+a.saved));return `Resumo, chefe: a mesa está em ${brl(tot)}, ${traders.reduce((s,x)=>s+x.n,0)} operações. Melhor: ${b[0].p.name}, pior: ${b[b.length-1].p.name}. Maiores altas: ${TOP.slice(0,3).map(c=>c.s+' '+fmt(c.ch,1)+'%').join(', ')}.`}
  const r=e.bal+e.saved-STAKE;return `Hoje fiz ${e.n} operações, acertei ${e.n?Math.round(e.w/e.n*100):0}%, resultado ${brl(r)}, guardei ${brl(e.saved)}. Tô na ${e.s.n}, fase de ${e.q.phase}.`}
+
+// ---------- ordens do Felipe viram ação de verdade ----------
+const NUMW={dez:10,quinze:15,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,trezentos:300,quinhentos:500,mil:1000};
+function numIn(t){const m=t.match(/(\d+(?:[.,]\d+)?)/);if(m)return parseFloat(m[1].replace(/\.(?=\d{3}\b)/g,'').replace(',','.'));for(const k in NUMW)if(new RegExp('\\b'+k+'\\b').test(t))return NUMW[k];return null}
+function targetsOf(t){const who=traders.filter(x=>new RegExp('\\b'+nrm(x.p.name)+'\\b').test(t)||(x.p.name==='Kaio'&&/\bcaio\b/.test(t))||(x.p.name==='Tales'&&/\bthales\b/.test(t)));return who.length?who:traders}
+function doCmd(txt){const t=nrm(txt),done=[],n=numIn(t);
+ if(/\b(metas?|objetivos?|alvo)\b/.test(t)&&n!=null&&n>0&&n<=100){const ts=targetsOf(t);ts.forEach(e=>{if(!e.goal)setGoal(e,0);e.goal.pct=n;e.goal.by='Felipe';e.goal.t=Date.now()});if(ts.length===traders.length){CFG.meta=n;saveCfg()}done.push(`meta de ${ts.length===traders.length?'todos':ts.map(x=>x.p.name).join(' e ')} agora é +${fmt(n,1)}%`)}
+ else if(/\b(liberad|limite|libera)\w*/.test(t)&&n!=null&&n>=10){CFG.lim=n;saveCfg();$('f-lim').value=n;STAKE=deskCap()/traders.length;traders.forEach(e=>{e.bal=STAKE;e.saved=0;e.stopped=false;if(e.goal){e.goal.base=resOf(e);e.goal.n0=e.n}});dayStop=false;done.push(`liberado agora é ${rs(n)} (${rs(STAKE)} para cada trader)`)}
+ if(/\b(calm|devagar|conservador|menos agressiv)/.test(t)&&CFG.agr){$('b-agr').click();done.push('modo calmo ligado')}
+ else if(/\b(agressiv|age|agir|aja|invist|investe|investir|opera mais|operem|bora|vamos operar|faz(er)? alguma coisa|acelera)/.test(t)){if(!CFG.agr){$('b-agr').click();done.push('modo agressivo ligado')}if(waiting){startRun('Ordem do Felipe');done.push('a equipe começou a operar')}if(paused){$('b-pause').click();done.push('mesa liberada de novo')}if(dayStop){dayStop=false;done.push('trava do dia liberada')}
+  traders.forEach(e=>{e.wait=0});done.push('todo mundo procurando entrada agora')}
+ if(/\b(recupera)/.test(t)){const off=/\b(desliga|para|tira|sem)\b/.test(t);if(CFG.rec===off){$('b-rec').click();done.push(`recuperar perdas ${off?'desligado':'ligado'}`)}}
+ if(/\b(pausa|pausar|parem|para tudo|segura)\b/.test(t)&&!paused&&!/\bnao\b/.test(t)){$('b-pause').click();done.push('mesa pausada')}
+ else if(/\b(continua|continuar|volta|voltem|retoma|despausa)\b/.test(t)&&paused){$('b-pause').click();done.push('mesa liberada de novo')}
+ if(done.length){lastEvt=`${hm()} Ordem do Felipe: ${done.join('; ')}.`;renderPanels()}
+ return done}
+const looksCmd=t=>/\b(aumenta|aumentar|diminui|diminuir|coloca|colocar|muda|mudar|troca|trocar|liga|ligar|desliga|desligar|pausa|meta|liberad|limite|ajusta|bota|poe)\w*/.test(nrm(t));
 async function answerFelipe(txt){const e=whoOf(txt);micUI(`${e.p.name} está pensando…`,'Você: '+txt);CONV.push(`Felipe (o chefe): ${txt}`);
- let f='';
+ let f='';const done=doCmd(txt);
+ if(done.length)f=`Feito, chefe: ${done.join('; ')}.`;
+ else if(looksCmd(txt))f='Chefe, não entendi o que mudar. Fala assim: "meta 50%", "liberado 200 reais", "modo agressivo", "pausa" ou "continua".';
+ if(!f)
  if(CH.on&&CHS.st==='ok'){try{const d=e===boss?{...dataOf(boss),mesa:traders.map(x=>({nome:x.p.name,resultado_reais:+(x.bal+x.saved-STAKE).toFixed(2),operacoes:x.n,acerto_pct:x.n?Math.round(x.w/x.n*100):0,estrategia:x.s.n,fase:x.q.phase})),conta:DM.on?'Demo da Binance (ordens reais de teste)':'simulação'}:{...brief(e),operacoes_hoje:e.n,acertos:e.w,taxas_pagas_reais:+e.fees.toFixed(2),conta:DM.on?'Demo da Binance':'simulação'};
-   const r=await llm(`Você é ${e.p.name}, ${e===boss?'analista de mercado':'trader'} de personalidade ${(PERS[e.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto. O Felipe, seu chefe, acabou de falar com você em voz alta. Responda direto a ele, em português do Brasil despojado, com os números reais dos dados (nunca invente número). Se ele pedir relatório, dê um resumo claro em até 3 frases curtas. No máximo 55 palavras. Responda só em JSON: {"fala":"..."}`,JSON.stringify({o_felipe_disse:txt,seus_dados:d,conversa_recente:CONV.slice(-4)}),260);
+   const r=await llm(`Você é ${e.p.name}, ${e===boss?'analista de mercado':'trader'} de personalidade ${(PERS[e.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto. O Felipe, seu chefe, acabou de falar com você em voz alta. Você NÃO consegue mudar configurações: nunca diga que fez, mudou ou vai mudar algo. Responda direto a ele, em português do Brasil despojado, com os números reais dos dados (nunca invente número). Se ele pedir relatório, dê um resumo claro em até 3 frases curtas. No máximo 55 palavras. Responda só em JSON: {"fala":"..."}`,JSON.stringify({o_felipe_disse:txt,seus_dados:d,conversa_recente:CONV.slice(-4)}),260);
    f=clean(r.fala,340)}catch(x){}}
  if(!f||f.length<3)f=dayTxt(e);
  micUI(null);SPK[e.p.name]=(SPK[e.p.name]||0)+1;SPT[e.p.name]=Date.now();CONV.push(`${e.p.name}: ${f}`);
