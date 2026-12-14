@@ -58,7 +58,7 @@ def classify(vendor_id: int, dedicated_mb: int) -> str:
     return "integrada"
 
 
-def list_adapters() -> list[dict]:
+def list_adapters(include_software: bool = False) -> list[dict]:
     """[{name, vendor, kind ('dedicada'|'integrada'), vram_mb, luid ('HIGH,LOW' decimal)}] — sem a placa de software."""
     if sys.platform != "win32":
         return []
@@ -78,7 +78,7 @@ def list_adapters() -> list[dict]:
             try:
                 desc = DXGI_ADAPTER_DESC1()
                 if _vcall(ad, 10, ctypes.c_long, ctypes.POINTER(DXGI_ADAPTER_DESC1))(ad, ctypes.byref(desc)) == 0:
-                    if not desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE and desc.VendorId != 0x1414:
+                    if include_software or (not desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE and desc.VendorId != 0x1414):
                         vram = desc.DedicatedVideoMemory // (1024 * 1024)
                         luid = f"{desc.AdapterLuid.HighPart},{desc.AdapterLuid.LowPart}"  # formato do Chromium
                         if not any(a["luid"] == luid for a in out):

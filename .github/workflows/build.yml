@@ -64,7 +64,7 @@ jobs:
       - name: Placas e navegador (Windows de verdade)
         working-directory: app
         run: |
-          python -c "import gpu, escritorio, json; a = gpu.list_adapters(); print(json.dumps(a, indent=1)); b = escritorio.find_browser(); print('navegador:', b); assert b; print(escritorio.app_command(b, 'file:///x.html', 'auto', a))"
+          python -c "import gpu, escritorio, json; s = gpu.list_adapters(include_software=True); print(json.dumps(s, indent=1)); assert s, 'DXGI não listou nada'; a = gpu.list_adapters(); b = escritorio.find_browser(); print('navegador:', b); assert b; print(escritorio.app_command(b, 'file:///x.html', 'auto', a))"
 
   installers:
     needs: code
