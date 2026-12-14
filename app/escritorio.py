@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 
 import gpu
+import proxy
 from config import HOOK_PORT
 from updater import REPO
 
@@ -92,12 +93,16 @@ def find_browser() -> str | None:
 
 
 class Panel:
-    """Para o servidor local: entrega a página do escritório (só ela)."""
+    """Para o servidor local: entrega a página do escritório e a ponte /api/ (proxy.py)."""
 
     def __init__(self):
         self.path = None
+        self.status = {}  # o main preenche: versão, placa...
 
-    def handle(self, method, raw_path, body, headers):
+    def handle(self, method, raw_path, body, headers, raw=b""):
+        res = proxy.handle(method, raw_path, headers, raw, self.status)
+        if res is not None:
+            return res
         if method != "GET" or raw_path.split("?")[0] not in (ROUTE, "/escritorio/", "/escritorio"):
             return None
         p = self.path or page_path()

@@ -107,9 +107,11 @@ def main():
         return lambda *_: threading.Thread(target=f, daemon=True).start()
 
     adapters = gpu.list_adapters()
+    escritorio.PANEL.status = {"version": updater.current_version()}
 
     def open_office():
         try:
+            escritorio.PANEL.status.update(gpu=gpu.label(cfg["gpu"], adapters))
             escritorio.open_office(cfg["gpu"], adapters)
         except Exception as e:
             log.exception("Falha ao abrir o escritório")
