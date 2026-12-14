@@ -442,7 +442,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='30';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='30.1';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -1075,7 +1075,7 @@ function renderPanels(){
  document.getElementById('ent').textContent=rs(traders.length*STAKE)+(DM.on?` · Conta Demo US$ ${fmt(DM.usdt,0)} (≈${rs(DM.usdt*DM.rate)})`:'');bBig.textContent=rs(tot);bRes.textContent=`Resultado ${brl(res)} (${fmt(res/(traders.length*STAKE)*100,2)}%)`+(REC.n?` · 🔥 ${brl(REC.v)}`:'');bRes.title=`Operações de recuperação (compra dobrada depois de perda): ${REC.n}, resultado ${brl(REC.v)}`;bRes.className='res '+(res>=0?'up':'dn');
  bList.replaceChildren(li('Em operação',rs(inOp)),li('Lucro guardado','+'+rs(sav),'up'),li('Prejuízo','−'+rs(traders.length*STAKE-inOp),'dn'),
   li('Melhor',`${sorted[0].p.name} ${brl(VAL(sorted[0])-STAKE)}`,'up'),li('Pior',`${sorted[sorted.length-1].p.name} ${brl(VAL(sorted[sorted.length-1])-STAKE)}`,'dn'),
-  li('Taxas pagas','−'+rs(fees),'dn'));
+  li('Taxas pagas','−'+rs(fees),'dn'),robLi());
  bLast.textContent='Último aviso: '+lastEvt;
  renderLearn()}
 const lrnEl=document.getElementById('lrn');
@@ -1278,7 +1278,8 @@ async function rgRun(){rgInit();if(!RG.ok||RG.busy||!ENG.ok)return;RG.busy=true;
   const syms=Object.keys(M).filter(k=>M[k].candles&&M[k].candles.length&&M[k].price>0),n=syms.length;if(!n)return;const si={};syms.forEach((k,i)=>si[k]=i);
   const d=new Float32Array(n*324);syms.forEach((k,i)=>{const m=M[k],cs=m.candles.slice(-64),b=i*324,p=m.price;let mv=0;cs.forEach(c=>mv+=c.v||0);mv=mv/cs.length||1;d[b]=cs.length;d[b+1]=cs.some(c=>c.v>0)?1:0;
    cs.forEach((c,j)=>{const q=b+4+j*5;d[q]=c.o/p;d[q+1]=c.h/p;d[q+2]=c.l/p;d[q+3]=c.c/p;d[q+4]=(c.v||0)/mv})});
-  const rs=ROBS,nr=rs.length,rq=new Float32Array(nr*8),pids=[];rs.forEach((r,i)=>{const b=i*8,p=r.pos;pids.push(p?p.id:0);if(!p||si[p.sym]==null){rq[b]=-1;return}rq[b]=si[p.sym];rq[b+1]=p.entry;rq[b+2]=ARMS.take[r.ti]/100;rq[b+3]=ARMS.stop[r.si]/100;rq[b+4]=T-p.t0;rq[b+5]=p.hold;rq[b+6]=p.amt;rq[b+7]=p.f});
+  const rows=[];ROBS.forEach(r=>{rows.push({r,p:r.pos,si:r.si,ti:r.ti});r.gp.forEach((g,c)=>{if(g){const [a,b]=gC(c);rows.push({r,g,si:a,ti:b,p:g})}})});
+  const nr=rows.length,rq=new Float32Array(nr*8),pids=[];rows.forEach((w,i)=>{const b=i*8,p=w.p;pids.push(p?(p.id||p):0);if(!p||si[p.sym]==null){rq[b]=-1;return}rq[b]=si[p.sym];rq[b+1]=p.entry;rq[b+2]=ARMS.take[w.ti]/100;rq[b+3]=ARMS.stop[w.si]/100;rq[b+4]=T-p.t0;rq[b+5]=p.hold;rq[b+6]=p.amt||1;rq[b+7]=p.f||0});
   const px=new Float32Array(n);syms.forEach((k,i)=>px[i]=M[k].price);
   const bd=rgBuf('bd',d.byteLength,SU),bo=rgBuf('bo',n*4,SO),br=rgBuf('br',n*4,RD),bq=rgBuf('bq',rq.byteLength,SU),bx=rgBuf('bx',nr*8,SO),bxr=rgBuf('bxr',nr*8,RD),bp=rgBuf('bp',px.byteLength,SU);
   // a saída é lida pelo tamanho do buffer: reescreve com o tamanho certo
@@ -1290,7 +1291,7 @@ async function rgRun(){rgInit();if(!RG.ok||RG.busy||!ENG.ok)return;RG.busy=true;
   enc.copyBufferToBuffer(bo,0,br,0,n*4);enc.copyBufferToBuffer(bx,0,bxr,0,nr*8);dev.queue.submit([enc.finish()]);
   await Promise.all([br.mapAsync(GPUMapMode.READ,0,n*4),bxr.mapAsync(GPUMapMode.READ,0,nr*8)]);
   const mk=new Uint32Array(br.getMappedRange(0,n*4).slice(0)),xo=new Float32Array(bxr.getMappedRange(0,nr*8).slice(0));br.unmap();bxr.unmap();
-  const now=performance.now();syms.forEach((k,i)=>RSIG[k]={m:mk[i],t:now});rs.forEach((r,i)=>{if(pids[i])r.gx={pid:pids[i],cl:xo[i*2]>.5,res:xo[i*2+1],t:now}});RG.runs++;RG.ms+=now-t0;
+  const now=performance.now();syms.forEach((k,i)=>RSIG[k]={m:mk[i],t:now});rows.forEach((w,i)=>{if(!pids[i])return;const o={pid:pids[i],cl:xo[i*2]>.5,res:xo[i*2+1],t:now};if(w.g){if(w.r.gp.includes(w.g))w.g.gx=o}else w.r.gx=o});RG.runs++;RG.ms+=now-t0;
  }catch(e){RG.ok=false;RG.err=String(e&&e.message||e)}
  finally{RG.busy=false}}
 setInterval(rgRun,500);
@@ -1299,6 +1300,7 @@ function cpuMask(sym){const m=M[sym],c=RCPU[sym];if(c&&performance.now()-c.t<500
  STR.forEach((s,i)=>{let ok=false;try{if(STRX[s.n])ok=L>=8&&!!STRX[s.n](cs,p);else ok=L>=6&&sig7(s.n,cl,p)}catch(x){}if(ok)k|=1<<i});RG.cpu++;RCPU[sym]={m:k>>>0,t:performance.now()};return k>>>0}
 const SIDX={};STR.forEach((s,i)=>SIDX[s.n]=i);
 function robSig(s,sym){const g=RSIG[sym],b=1<<SIDX[s.n];if(RG.ok&&g&&performance.now()-g.t<2000)return !!(g.m&b);return !!(cpuMask(sym)&b)}
+const NG=ARMS.stop.length*ARMS.take.length,gC=c=>[Math.floor(c/ARMS.take.length),c%ARMS.take.length],newGst=()=>Array.from({length:NG},()=>({n:0,net:0,w:0}));
 const RB=100,RMIN=10,NR=30,RVAR=[[1,1],[0,0],[2,2],[3,3]],ROBS=[],RPERF={ms:0,n:0,dms:0,dn:0};
 const robName=r=>`robô ${r.j+1} do ${r.e.p.name}`;
 function robNewQ(){return {n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0}}
@@ -1307,32 +1309,49 @@ function robPickStrat(r){const busy=new Set(ROBS.filter(x=>x!==r&&x.s&&x.si===r.
  const left=STR.filter(s=>!r.tried.has(s.n)&&!busy.has(s.n));if(left.length)return left.sort((a,b)=>(a.rt||0)-(b.rt||0))[0];
  r.tried.clear();r.si=(r.si+1)%ARMS.stop.length;r.ti=(r.ti+3)%ARMS.take.length;return STR.slice().sort((a,b)=>(b.rpnl||0)-(a.rpnl||0))[0]}
 function robInit(){ROBS.length=0;STR.forEach(s=>{s.rok=[];s.rno=[];s.rt=0;s.rpnl=0});
- traders.forEach((e,i)=>{for(let j=0;j<NR;j++){const g=i*NR+j,vv=RVAR[Math.floor(g/STR.length)%RVAR.length],r={e,j,g,s:null,si:vv[0],ti:vv[1],bal:RB,n:0,w:0,net:0,q:robNewQ(),pos:null,wait:1+(g%40)*.15,k:j,tried:new Set(),blk:{},lz:{},hist:[],cool:0,ph:Math.random()*6};
+ traders.forEach((e,i)=>{for(let j=0;j<NR;j++){const g=i*NR+j,vv=RVAR[Math.floor(g/STR.length)%RVAR.length],r={e,j,g,s:null,si:vv[0],ti:vv[1],bal:RB,n:0,w:0,net:0,q:robNewQ(),pos:null,wait:1+(g%40)*.15,k:j,tried:new Set(),blk:{},lz:{},hist:[],cool:0,ph:Math.random()*6,gst:newGst(),gp:new Array(NG).fill(null),gtr:new Set(),evo:''};
   r.s=STR[g%STR.length];r.tried.add(r.s.n);ROBS.push(r)}})}
 function robRes(r){let v=r.bal-RB;if(r.pos&&RG.ok&&r.gx&&r.gx.pid===r.pos.id&&performance.now()-r.gx.t<1500)return v+r.gx.res;if(r.pos){const m=M[r.pos.sym];if(m&&m.price)v+=r.pos.amt*(m.price/r.pos.entry-1)-r.pos.f-r.pos.amt*FEE}return v}
 function robReject(r,why){const s=r.s,tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rno.includes(tag))s.rno.push(tag);if(!s.no.includes(tag))s.no.push(tag);
- const nx=robPickStrat(r);r.s=nx;r.tried.add(nx.n);r.q=robNewQ();r.bal=RB;r.hist=[];r.lz={};r.blk={};renderStr()}
+ let nx=null;r.evo='';const win=ROBS.filter(x=>x!==r&&x.q.phase==='aprovada');
+ if(win.length&&Math.random()<.5){const src=win.sort((a,b)=>b.bal-a.bal)[0],used=new Set(ROBS.filter(x=>x.s===src.s).map(x=>x.si*9+x.ti)),opts=[];
+  for(let a=0;a<ARMS.stop.length;a++)for(let b=0;b<ARMS.take.length;b++)if(!used.has(a*9+b))opts.push([a,b]);
+  if(opts.length){const o=opts.sort((p,q)=>Math.abs(p[0]-src.si)+Math.abs(p[1]-src.ti)-Math.abs(q[0]-src.si)-Math.abs(q[1]-src.ti))[0];nx=src.s;r.si=o[0];r.ti=o[1];r.evo=`variação do robô ${src.j+1} do ${src.e.p.name}`}}
+ if(!nx)nx=robPickStrat(r);r.s=nx;r.tried.add(nx.n);r.q=robNewQ();r.bal=RB;r.hist=[];r.lz={};r.blk={};r.gst=newGst();r.gtr=new Set();r.gp.fill(null);renderStr()}
+// fantasmas: cada robô acompanha, sem dinheiro, as 16 combinações de "vende se cair / se subir" nas mesmas entradas
+function ghostStep(r){const now=performance.now();for(let c=0;c<NG;c++){const g=r.gp[c];if(!g)continue;const m=M[g.sym];if(!m||!m.price)continue;const ret=m.price/g.entry-1,[a,b]=gC(c),gx=g.gx,gpu=RG.ok&&gx&&now-gx.t<1500;
+  if(gpu?gx.cl:(T-g.t0>=g.hold||ret>=ARMS.take[b]/100||ret<=-ARMS.stop[a]/100)){const net=ret-FEE*(2+ret),st=r.gst[c];st.n++;st.net+=net;if(net>0)st.w++;r.gp[c]=null}}}
+function ghostBest(r){let best=-1,bv=0;for(let c=0;c<NG;c++){const st=r.gst[c],[a,b]=gC(c);if(st.n<RMIN||st.net<=0||r.gtr.has(c)||(a===r.si&&b===r.ti))continue;if(st.net>bv){bv=st.net;best=c}}return best}
 function robClose(r,ret){const p=r.pos,f2=p.amt*(1+ret)*FEE,v=p.amt*ret-p.f-f2;r.pos=null;r.bal+=v;r.n++;r.net+=v;if(v>0)r.w++;r.hist.push(v);if(r.hist.length>6)r.hist.shift();
  const s=r.s;s.rt=(s.rt||0)+1;s.rpnl=(s.rpnl||0)+v;r.wait=2+Math.random()*2;
  if(v<0){r.lz[p.sym]=(r.lz[p.sym]||0)+1;if(r.lz[p.sym]>=2){r.blk[p.sym]=Date.now()+30*60000;r.lz[p.sym]=0}}else r.lz[p.sym]=0;
- if(v<0&&r.hist.length>=3&&r.hist.slice(-3).every(x=>x<0))r.cool=Date.now()+10*60000;
+ if(v<0&&r.hist.length>=3&&r.hist.slice(-3).every(x=>x<0))r.cool=Date.now()+(r.q.phase==='teste'?3:10)*60000;
  const q=r.q;q.n++;q.net+=v;if(v>0)q.w++;q.peak=Math.max(q.peak,q.net);q.dd=Math.max(q.dd,q.peak-q.net);
  if(r.bal<=RB*(1-PROT_T))return robReject(r,'perdeu 20% do dinheiro de teste');
  if(q.dd>RB*.08)return robReject(r,'caiu mais de 8%');
- if(q.phase==='teste'){if(q.n>=RMIN){if(q.net>0)q.phase='validação';else robReject(r,'teste no negativo')}}
+ if(q.phase==='teste'){if(q.n>=RMIN){if(q.net>0)q.phase='validação';else{const c=ghostBest(r);if(c>=0){r.gtr.add(r.si*ARMS.take.length+r.ti);r.gtr.add(c);[r.si,r.ti]=gC(c);r.q=robNewQ();r.evo=`trocou o ajuste: os fantasmas mostraram que vender com -${fmt(ARMS.stop[r.si],1)}% / +${fmt(ARMS.take[r.ti],1)}% dava lucro`}else robReject(r,'teste no negativo')}}}
  else if(q.phase==='validação'){q.vn++;q.vnet+=v;if(q.vn>=RMIN){if(q.vnet>0){q.phase='aprovada';const tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rok.includes(tag))s.rok.push(tag);if(!s.ok.includes(tag))s.ok.push(tag);
    lastEvt=`${hm()} ${r.e.p.name}: o robô ${r.j+1} aprovou ${s.n} (teste e validação no lucro). ${r.e.p.name} vai passar para a equipe.`;flash(r.e.pan);renderStr();evt('robo',r.e,{s:s.n,j:r.j+1,n:q.n+q.vn,res:brl(r.bal-RB)})}else robReject(r,'validação no negativo')}}
  else if(q.phase==='aprovada'){q.rn++;q.rnet+=v;if(q.rn>=RMIN){if(q.rnet<0)robReject(r,'piorou depois de aprovada');else{q.rn=0;q.rnet=0}}}}
 function robStep(r,dt){
- if(r.pos){const m=M[r.pos.sym];if(!m||!m.price)return;const ret=m.price/r.pos.entry-1,gx=r.gx,gpu=RG.ok&&gx&&gx.pid===r.pos.id&&performance.now()-gx.t<1500;
+ ghostStep(r);
+ if(r.pos){const m=M[r.pos.sym];if(!m||!m.price)return;const ret=m.price/r.pos.entry-1,gx=r.gx,gpu=RG.ok&&gx&&gx.pid===r.pos.id&&performance.now()-gx.t<1500;r.why='comprado em '+r.pos.sym;
   if(gpu?gx.cl:(T-r.pos.t0>=r.pos.hold||ret>=ARMS.take[r.ti]/100||ret<=-ARMS.stop[r.si]/100))robClose(r,ret);return}
- if(waiting||paused||dayStop||r.cool>Date.now())return;r.wait-=dt;if(r.wait>0)return;r.wait=1.5+Math.random();
- const coins=r.e.coins,sym=coins[r.k++%coins.length],m=M[sym];if(!m||!m.candles||m.candles.length<8||!m.price)return;
- if((r.blk[sym]||0)>Date.now()||volOf(sym)<2*FEE)return;
- const cs=m.candles,lc=cs[cs.length-1],c15=cs[Math.max(0,cs.length-16)];if(lc&&c15&&(lc.c/c15.o-1)*100>3||(m.ch||0)>25)return;
- if(!robSig(r.s,sym))return;
- const fr=r.q.phase==='aprovada'?.5:r.q.phase==='validação'?.25:.1,amt=r.bal*fr;
- r.pos={id:++RPID,sym,entry:m.price,t0:T,amt,f:amt*FEE,hold:60+Math.random()*240}}
+ if(waiting){r.why='esperando a chave da Binance ou "Treinar sem chave"';return}if(paused){r.why='mesa pausada';return}if(dayStop){r.why='mesa parada pela proteção do dia';return}
+ if(r.cool>Date.now()){r.why=`descansando depois de 3 perdas (volta ${new Date(r.cool).toTimeString().slice(0,5)})`;return}
+ r.wait-=dt;if(r.wait>0)return;r.wait=1+Math.random()*.5;
+ // olha as 6 moedas do trader de uma vez (começando por uma diferente a cada vez) e compra na primeira com sinal
+ const coins=r.e.coins,n=coins.length,st={sem:0,blk:0,vol:0,disp:0};let hit=null;
+ for(let i=0;i<n&&!hit;i++){const sym=coins[(r.k+i)%n],m=M[sym];if(!m||!m.candles||m.candles.length<8||!m.price){st.sem++;continue}
+  if((r.blk[sym]||0)>Date.now()){st.blk++;continue}
+  if(volOf(sym)<FEE){st.vol++;continue}
+  const cs=m.candles,lc=cs[cs.length-1],c15=cs[Math.max(0,cs.length-16)];if(lc&&c15&&(lc.c/c15.o-1)*100>3||(m.ch||0)>25){st.disp++;continue}
+  if(robSig(r.s,sym))hit=sym}
+ r.k++;
+ if(!hit){r.why=st.vol===n?'moedas paradas demais (não pagam a taxa)':st.sem===n?'sem preço das moedas':st.blk+st.disp===n?'moedas bloqueadas ou que já dispararam':`esperando o sinal de ${r.s.n}`;return}
+ const m=M[hit],fr=r.q.phase==='aprovada'?.5:r.q.phase==='validação'?.25:.1,amt=r.bal*fr;
+ r.pos={id:++RPID,sym:hit,entry:m.price,t0:T,amt,f:amt*FEE,hold:60+Math.random()*240};r.why='comprado em '+hit;
+ for(let c=0;c<NG;c++)if(!r.gp[c])r.gp[c]={sym:hit,entry:m.price,t0:T,hold:r.pos.hold}}
 let RPID=0;
 let robAcc=0;
 function robTick(dt){robAcc+=dt;if(robAcc<.5)return;const d=robAcc;robAcc=0;const t0=performance.now();ROBS.forEach(r=>{try{robStep(r,d)}catch(x){}});RPERF.ms+=performance.now()-t0;RPERF.n++}
@@ -1341,6 +1360,7 @@ const RSPR=(()=>{const mkS=(body,dark,eye)=>{const c=document.createElement('can
  R(4,0,1,2,'#3a3f4a');R(3,0,3,1,dark);R(1,2,7,5,body);R(1,6,7,1,dark);R(2,3,2,2,eye);R(5,3,2,2,eye);R(0,3,1,3,dark);R(8,3,1,3,dark);R(2,7,5,3,body);R(2,9,5,1,dark);R(3,8,3,1,dark);R(2,10,2,1,'#2a2e36');R(5,10,2,1,'#2a2e36');return c};
  return {up:mkS('#4fd16b','#2a8f43','#0f3d1c'),dn:mkS('#ef5b5b','#a83232','#4a0f0f'),z:mkS('#f2f2f2','#a9aeb8','#2b2f3a')}})();
 const RPIT=Math.max(8,Math.min(13,Math.floor((HW-14)/NR)));
+function robLi(){let g=0,v=0,z=0,c=0;ROBS.forEach(r=>{const x=robRes(r);if(x>.005)g++;else if(x<-.005)v++;else z++;if(r.pos)c++});const l=li('Robôs',`🟢 ${g} · 🔴 ${v} · ⚪ ${z}`);l.title=`${ROBS.length} robôs: ${c} comprados agora, ${ROBS.filter(r=>r.q.phase==='aprovada').length} com estratégia aprovada. Verde = ganhando, vermelho = perdendo, branco = no zero (dinheiro de teste).`;return l}
 function robPos(r){const {sx,sy}=tslot(r.e.p);return {x:sx+8+r.j*RPIT,y:sy+114}}
 function drawRobots(){const t0=performance.now();ROBS.forEach(r=>{const v=robRes(r),k=v>.005?'up':v<-.005?'dn':'z',{x,y}=robPos(r);
  P(x,y+11,9,1,'rgba(0,0,0,.18)');ctx.drawImage(RSPR[k],x,y);if(r.pos&&!RM&&Math.floor(T*2+r.ph)%2)P(x+4,y,1,1,'#ffd766')});RPERF.dms+=performance.now()-t0;RPERF.dn++}
@@ -1349,13 +1369,13 @@ const rtip=mk('rtip',null,null);rtip.style.display='none';
 stage.addEventListener('mousemove',ev=>{const b=cv.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*W,y=(ev.clientY-b.top)/b.height*H;
  const r=ROBS.find(r=>{const p=robPos(r);return x>=p.x-1&&x<=p.x+10&&y>=p.y-1&&y<=p.y+12});if(!r){rtip.style.display='none';return}
  const v=robRes(r),q=r.q,ph=q.phase==='teste'?`teste ${q.n}/${RMIN}`:q.phase==='validação'?`validação ${q.vn}/${RMIN}`:'aprovada ✓';
- rtip.textContent=`${r.e.p.name} · robô ${r.j+1}\n${r.s.n} (${ph})\nVende se cair ${fmt(ARMS.stop[r.si],1)}% ou subir ${fmt(ARMS.take[r.ti],1)}%\n${r.pos?'comprado em '+r.pos.sym:'esperando sinal'} · ${r.n} operações\nResultado: ${brl(v)} de R$ 100 de teste`;
+ const gb=r.gst.reduce((a,x)=>a+x.n,0);rtip.textContent=`${r.e.p.name} · robô ${r.j+1}\n${r.s.n} (${ph})${r.evo?'\n'+r.evo:''}\nVende se cair ${fmt(ARMS.stop[r.si],1)}% ou subir ${fmt(ARMS.take[r.ti],1)}%\n${r.why||'começando'} · ${r.n} operações\nFantasmas: ${gb} testes de ajuste\nResultado: ${brl(v)} de R$ 100 de teste`;
  const p=robPos(r);rtip.style.left=pct(p.x+4);rtip.style.top=pcy(p.y-2);rtip.style.display=''});
 stage.addEventListener('mouseleave',()=>rtip.style.display='none');
-function robSave(){try{localStorage.setItem('mesa-rob',JSON.stringify({v:1,r:ROBS.map(r=>({s:r.s.n,si:r.si,ti:r.ti,bal:r.bal,n:r.n,w:r.w,net:r.net,q:r.q,tried:[...r.tried],hist:r.hist})),s:STR.map(s=>({n:s.n,rok:s.rok,rno:s.rno,rt:s.rt,rpnl:s.rpnl}))}))}catch(x){}}
+function robSave(){try{localStorage.setItem('mesa-rob',JSON.stringify({v:1,r:ROBS.map(r=>({s:r.s.n,si:r.si,ti:r.ti,bal:r.bal,n:r.n,w:r.w,net:r.net,q:r.q,tried:[...r.tried],hist:r.hist,gst:r.gst,gtr:[...r.gtr],evo:r.evo})),s:STR.map(s=>({n:s.n,rok:s.rok,rno:s.rno,rt:s.rt,rpnl:s.rpnl}))}))}catch(x){}}
 function robLoad(){try{const st=JSON.parse(localStorage.getItem('mesa-rob')||'null');if(!st||st.v!==1||!Array.isArray(st.r)||st.r.length!==ROBS.length)return;
  (st.s||[]).forEach(x=>{const s=STR.find(y=>y.n===x.n);if(s)Object.assign(s,{rok:x.rok||[],rno:x.rno||[],rt:x.rt||0,rpnl:x.rpnl||0})});
- st.r.forEach((o,i)=>{const r=ROBS[i],s=STR.find(y=>y.n===o.s);if(!s)return;Object.assign(r,{s,si:o.si,ti:o.ti,bal:o.bal,n:o.n,w:o.w,net:o.net,q:o.q||robNewQ(),tried:new Set(o.tried||[s.n]),hist:o.hist||[]})})}catch(x){}}
+ st.r.forEach((o,i)=>{const r=ROBS[i],s=STR.find(y=>y.n===o.s);if(!s)return;Object.assign(r,{s,si:o.si,ti:o.ti,bal:o.bal,n:o.n,w:o.w,net:o.net,q:o.q||robNewQ(),tried:new Set(o.tried||[s.n]),hist:o.hist||[],gst:Array.isArray(o.gst)&&o.gst.length===NG?o.gst:newGst(),gtr:new Set(o.gtr||[]),evo:o.evo||''})})}catch(x){}}
 robInit();robLoad();setInterval(robSave,20000);addEventListener('pagehide',robSave);addEventListener('beforeunload',robSave);
 document.getElementById('b-reset').addEventListener('click',()=>{try{localStorage.removeItem('mesa-rob')}catch(x){}robInit()});
 self.__rob={ROBS,RPERF,RG,RSIG,cpuMask,M:()=>M};
