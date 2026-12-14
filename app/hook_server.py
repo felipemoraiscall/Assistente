@@ -13,7 +13,7 @@ OWN_HOSTS = {f"127.0.0.1:{HOOK_PORT}", f"localhost:{HOOK_PORT}"}
 def start(on_stop, on_notify, port: int = HOOK_PORT, panel=None) -> ThreadingHTTPServer:
     """Sobe o servidor. Lança OSError se a porta já estiver em uso (outra instância aberta).
 
-    panel: objeto com handle(method, path, body: dict, headers) -> (status, content_type, bytes) | None
+    panel: objeto com handle(method, path, body: dict, headers, raw: bytes) -> (status, content_type, bytes) | None
     """
 
     class H(BaseHTTPRequestHandler):
@@ -38,7 +38,8 @@ def start(on_stop, on_notify, port: int = HOOK_PORT, panel=None) -> ThreadingHTT
 
         def _route(self, method):
             n = int(self.headers.get("Content-Length") or 0)
-            raw = self.rfile.read(n) if n else b"{}"
+            raw_body = self.rfile.read(n) if n else b""
+            raw = raw_body or b"{}"
             try:
                 body = json.loads(raw.decode("utf-8", errors="ignore") or "{}")
             except Exception:
@@ -53,7 +54,7 @@ def start(on_stop, on_notify, port: int = HOOK_PORT, panel=None) -> ThreadingHTT
                 return
             if panel:
                 try:
-                    res = panel.handle(method, self.path, body, self.headers)
+                    res = panel.handle(method, self.path, body, self.headers, raw_body)
                 except Exception as e:
                     log.exception("Painel")
                     res = (500, "application/json", json.dumps({"erro": str(e)}).encode())
@@ -66,6 +67,12 @@ def start(on_stop, on_notify, port: int = HOOK_PORT, panel=None) -> ThreadingHTT
 
         def do_POST(self):
             self._route("POST")
+
+        def do_DELETE(self):
+            self._route("DELETE")
+
+        def do_PUT(self):
+            self._route("PUT")
 
     class Srv(ThreadingHTTPServer):
         allow_reuse_address = False  # no Windows, reuse permitiria 2 instâncias na mesma porta

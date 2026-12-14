@@ -117,3 +117,76 @@ def test_servidor_entrega_escritorio():
             assert e.code == 404
     finally:
         srv.shutdown()
+
+
+def test_ponte_api():
+    import json
+    import threading
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import escritorio
+    import hook_server
+    import proxy
+
+    seen = {}
+
+    class Fake(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _ok(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            seen.update(path=self.path, method=self.command, key=self.headers.get("X-MBX-APIKEY"),
+                        cookie=self.headers.get("Cookie"), body=self.rfile.read(n) if n else b"")
+            data = b'{"ok": true}'
+            self.send_response(200 if "erro" not in self.path else 400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        do_GET = do_POST = do_DELETE = _ok
+
+    fake = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=fake.serve_forever, daemon=True).start()
+    old = dict(proxy.TARGETS)
+    proxy.TARGETS["binance-demo"] = f"http://127.0.0.1:{fake.server_address[1]}"
+    escritorio.PANEL.status = {"version": "t"}
+    srv = hook_server.start(lambda p: None, lambda p: None, port=47898, panel=escritorio.PANEL)
+    base = "http://127.0.0.1:47898"
+    try:
+        with urllib.request.urlopen(base + "/api/status") as r:
+            st = json.loads(r.read())
+            assert st["local"] is True and st["app"] == "ARK Trader" and st["version"] == "t"
+        req = urllib.request.Request(base + "/api/binance-demo/api/v3/account?timestamp=1&signature=abc",
+                                     headers={"X-MBX-APIKEY": "k123", "Cookie": "x=1"})
+        with urllib.request.urlopen(req) as r:
+            assert json.loads(r.read()) == {"ok": True}
+        assert seen["path"] == "/api/v3/account?timestamp=1&signature=abc" and seen["key"] == "k123"
+        assert seen["cookie"] is None  # só repassa os cabeçalhos permitidos
+        req = urllib.request.Request(base + "/api/binance-demo/api/v3/order", data=b"a=1", method="POST")
+        urllib.request.urlopen(req).read()
+        assert seen["method"] == "POST" and seen["body"] == b"a=1"
+        try:
+            urllib.request.urlopen(base + "/api/binance-demo/erro")
+            assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 400  # erro da Binance volta como veio
+        for bad in ("/api/outro/x", "/api/binance-demo/../x"):
+            try:
+                urllib.request.urlopen(base + bad)
+                assert False
+            except urllib.error.HTTPError as e:
+                assert e.code == 404
+        # outro site não usa a ponte
+        req = urllib.request.Request(base + "/api/status", headers={"Origin": "https://malicioso.com"})
+        try:
+            urllib.request.urlopen(req)
+            assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 403
+    finally:
+        srv.shutdown()
+        fake.shutdown()
+        proxy.TARGETS.clear()
+        proxy.TARGETS.update(old)
