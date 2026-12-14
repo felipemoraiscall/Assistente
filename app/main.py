@@ -143,7 +143,9 @@ def main():
         pystray.MenuItem("Abrir escritório", bg(open_office), default=True),  # clique no ícone
         pystray.MenuItem("Placa de vídeo", pystray.Menu(gpu_items)),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem(lambda item: f"{APP} {updater.current_version()}", None, enabled=False),
+        pystray.MenuItem(lambda item: f"{APP} {updater.current_version()}"
+                         + (f" · escritório v{escritorio.last['serving']}" if escritorio.last.get("serving") else ""),
+                         None, enabled=False),
         pystray.MenuItem("Procurar atualização", bg(lambda: check_update(manual=True))),
         pystray.MenuItem("Iniciar com o Windows", lambda *_: autostart.set_enabled(not autostart.is_enabled()),
                          checked=lambda item: autostart.is_enabled()),

@@ -92,11 +92,12 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .ogrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:calc(var(--u) * 4)}.ocol{display:flex;flex-direction:column;gap:1px;min-height:0;overflow:hidden}.oh{font:700 .85em 'Nunito Sans',sans-serif;color:var(--c);margin-top:2px}.ops .osum{color:var(--mut)}
 .agr{font-size:.75em;margin-left:4px;color:#f0b90b;pointer-events:auto}
 .svst{color:#6fe39a;font-weight:400}
+h1 .ver{font:700 14px 'Pixelify Sans',monospace;color:#1b120d;background:#f0b90b;border-radius:5px;padding:2px 6px;vertical-align:middle}
 </style>
 </head>
 <body>
 <header>
-<h1>ARK <b>Trader</b></h1>
+<h1>ARK <b>Trader</b> <small id="ver" class="ver"></small></h1>
 <div class="tick" aria-label="Cotações"><div class="run" id="run"></div></div>
 <button id="b-pix" class="voz" type="button" title="Sacar lucro por Pix na Binance">💸 Sacar</button>
 <button id="b-mic" class="voz" type="button" title="Falar com a equipe (ex.: Bia, me passa um relatório)">🎤 Falar</button>
@@ -369,7 +370,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='25';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='26';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -1156,6 +1157,7 @@ function loadState(){try{const st=JSON.parse(localStorage.getItem('mesa-state')|
   if(e.bal<=STAKE*(1-PROT_T))e.stopped=true});
  RESTORED=true;{const z=document.getElementById('svst');if(z)z.textContent='💾 carregado'}lastEvt=`${hm()} Aprendizado de antes carregado: ${traders.map(e=>`${e.p.name} com ${e.n} operações`).join(', ')}.`}catch(e){}}
 loadState();if(CFG.meta)traders.forEach(e=>{if(e.goal){e.goal.pct=CFG.meta;e.goal.by='Felipe'}});setInterval(saveState,20000);addEventListener('beforeunload',saveState);addEventListener('pagehide',saveState);
+{const v=document.getElementById('ver');if(v){v.textContent='v'+PAGE_V;v.title='Versão do escritório'+(APPV?' · app '+APPV:'')}}
 // ---------- loop ----------
 let last=performance.now(),acc=0,sc=8,tkc=0;
 function frame(now){
