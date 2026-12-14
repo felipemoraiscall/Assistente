@@ -68,6 +68,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .note{position:absolute;right:calc(var(--u) * 3.36);top:calc(var(--u) * 2.24);font:clamp(9px,calc(var(--u) * 5.04),12px) "Nunito Sans",sans-serif;color:#2a1d16;background:#f3e3cfcc;padding:1px 6px;border-radius:3px}
 @media(max-width:760px){body{overflow:auto;height:auto}main{display:block}.wrap{width:auto;overflow-x:auto}.stage{width:820px}header{flex-wrap:wrap;height:auto}.tick{flex-basis:100%;order:3}}
 @media(prefers-reduced-motion:reduce){.tick .run{animation:none}.pnl,.plate.flash,.pan.flash{animation:none}}
+.ctl .ph>span{flex:none}.eng{min-width:0;font:600 .8em "Nunito Sans",sans-serif;color:var(--mut);overflow:hidden;text-overflow:ellipsis}.eng.ok{color:#4fd17f}.eng.fb{color:#e8c547}
 .ctl .lrn{flex:1;min-height:0;overflow:auto}.ctl .btns,.ctl .foot{flex:none}
 </style>
 </head>
@@ -95,10 +96,11 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 </div></div>
 <div class="modal" id="modal2" role="dialog" aria-modal="true" aria-labelledby="o-t"><div class="mbox">
 <h3 id="o-t">Opções</h3>
-<p>Onde desenhar o escritório e os gráficos:</p>
-<label class="ck"><input type="radio" name="o-dev" value="gpu"> Placa de vídeo (GPU): mais leve para o computador. Recomendado.</label>
-<label class="ck"><input type="radio" name="o-dev" value="cpu"> Processador (CPU): use se a tela piscar, travar ou ficar preta.</label>
-<p>Isso muda só o desenho da tela. O aprendizado dos traders é leve e roda no processador de qualquer jeito. A página recarrega para aplicar, e a simulação recomeça do zero.</p>
+<p>Onde rodar o ARK Trader (tela e cálculo dos traders):</p>
+<label class="ck"><input type="radio" name="o-dev" value="gpu"> Placa de vídeo: desenho e sinais dos traders rodam na placa. Funciona com NVIDIA, AMD ou Intel.</label>
+<label class="ck"><input type="radio" name="o-dev" value="cpu"> Processador: para placa fraca ou se a tela piscar, travar ou ficar preta.</label>
+<p id="o-now"></p>
+<p>Se a placa não aceitar, o sistema passa sozinho para o processador e avisa no Meu painel. O navegador ainda usa um pouco de processador para rodar a página e receber os preços. A página recarrega para aplicar, e a simulação recomeça do zero.</p>
 <div class="row"><button id="o-save" class="pri" type="button">Aplicar</button><button id="o-close" type="button">Fechar</button></div>
 </div></div>
 <div class="note">Carregando preços…</div>
@@ -387,6 +389,7 @@ let ready=false;
 // ---------- traders ----------
 const sma=(a,n)=>a.length<n?null:a.slice(-n).reduce((s,x)=>s+x,0)/n;
 function signal(n,m){
+ if(ENG.ok){const g=GSIG[m.s];if(g&&performance.now()-g.t<2000)return !!(g.m&SBIT[n])}
  const cl=m.candles.map(c=>c.c);if(cl.length<6)return false;const p=m.price,L=cl.length;
  switch(n){
  case 'Scalping':return true;
@@ -397,6 +400,61 @@ function signal(n,m){
  case 'Médias':{const a=sma(cl,5),b=sma(cl,20);return a!=null&&b!=null&&a>b}
  case 'Tendência':{const a=sma(cl,10),b=sma(cl,30);return a!=null&&b!=null&&a>b&&p>a}}
  return false}
+
+const SBIT={'Scalping':1,'Momentum':2,'Contrário':4,'Rompimento':8,'Reversão':16,'Médias':32,'Tendência':64},GSIG={},ENG={ok:false,fb:false,name:'',busy:false,cap:0,runs:0};
+const WGSL=`@group(0) @binding(0) var<storage,read> d:array<f32>;
+@group(0) @binding(1) var<storage,read_write> o:array<u32>;
+const S=42u;
+fn cl(b:u32,i:i32)->f32{return d[b+2u+u32(i)]/d[b+1u];}
+fn sma(b:u32,L:i32,n:i32)->f32{var s=0.0;for(var i=L-n;i<L;i++){s+=cl(b,i);}return s/f32(n);}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){
+ let k=g.x;if(k>=arrayLength(&o)){return;}
+ let b=k*S;let L=i32(d[b]);if(L<6){o[k]=0u;return;}
+ var m=1u;let c1=cl(b,L-1);let c2=cl(b,L-2);let c3=cl(b,L-3);
+ if(c1>c2&&c2>c3){m|=2u;}
+ if(c1<c2&&c2<c3){m|=4u;}
+ var mx=-1e30;for(var i=max(0,L-16);i<L-1;i++){mx=max(mx,cl(b,i));}if(1.0>mx){m|=8u;}
+ if(1.0<cl(b,max(0,L-6))*0.997){m|=16u;}
+ if(L>=20){if(sma(b,L,5)>sma(b,L,20)){m|=32u;}}
+ if(L>=30){let a=sma(b,L,10);if(a>sma(b,L,30)&&1.0>a){m|=64u;}}
+ o[k]=m;}`;
+async function initEngine(){
+ if(OPT!=='gpu'){engStatus();return}
+ try{
+  if(!navigator.gpu)throw new Error('sem WebGPU');
+  const ad=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});if(!ad)throw new Error('sem placa');
+  const inf=ad.info||(ad.requestAdapterInfo?await ad.requestAdapterInfo():{})||{};
+  ENG.name=[inf.vendor,inf.description||inf.architecture].filter(Boolean).join(' ').trim()||'placa de vídeo';
+  const dev=await ad.requestDevice();ENG.dev=dev;
+  ENG.pipe=dev.createComputePipeline({layout:'auto',compute:{module:dev.createShaderModule({code:WGSL}),entryPoint:'main'}});
+  dev.lost.then(()=>{ENG.ok=false;ENG.fb=true;engStatus()});
+  ENG.ok=true;setInterval(gpuRun,500);gpuRun();
+ }catch(e){ENG.ok=false;ENG.fb=true}
+ engStatus()}
+function gpuBufs(n){const dev=ENG.dev;['bd','bo','br'].forEach(k=>ENG[k]&&ENG[k].destroy());ENG.cap=n;
+ ENG.bd=dev.createBuffer({size:n*42*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+ ENG.bo=dev.createBuffer({size:n*4,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});
+ ENG.br=dev.createBuffer({size:n*4,usage:GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST});
+ ENG.bg=dev.createBindGroup({layout:ENG.pipe.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:ENG.bd}},{binding:1,resource:{buffer:ENG.bo}}]})}
+async function gpuRun(){
+ if(!ENG.ok||ENG.busy)return;ENG.busy=true;
+ try{
+  const syms=Object.keys(M).filter(k=>M[k].candles&&M[k].candles.length&&M[k].price>0),n=syms.length;if(!n)return;
+  if(n>ENG.cap)gpuBufs(Math.ceil(n/32)*32);
+  const N=ENG.cap,d=new Float32Array(N*42);
+  syms.forEach((k,i)=>{const m=M[k],cs=m.candles.slice(-40),b=i*42;d[b]=cs.length;d[b+1]=m.price;cs.forEach((c,j)=>d[b+2+j]=c.c)});
+  const dev=ENG.dev,t0=performance.now();dev.queue.writeBuffer(ENG.bd,0,d);
+  const enc=dev.createCommandEncoder(),ps=enc.beginComputePass();ps.setPipeline(ENG.pipe);ps.setBindGroup(0,ENG.bg);ps.dispatchWorkgroups(Math.ceil(N/64));ps.end();
+  enc.copyBufferToBuffer(ENG.bo,0,ENG.br,0,N*4);dev.queue.submit([enc.finish()]);
+  await ENG.br.mapAsync(GPUMapMode.READ);const o=new Uint32Array(ENG.br.getMappedRange().slice(0));ENG.br.unmap();
+  syms.forEach((k,i)=>GSIG[k]={m:o[i],t:t0});ENG.runs++;
+ }catch(e){ENG.ok=false;ENG.fb=true;engStatus()}
+ finally{ENG.busy=false}}
+function engStatus(){const el=document.getElementById('engst');if(!el)return;
+ if(OPT==='cpu'){el.textContent='Processador';el.className='eng';el.title='Tudo rodando no processador (escolhido em Opções)'}
+ else if(ENG.ok){el.textContent='Placa: '+ENG.name;el.className='eng ok';el.title='Desenho e cálculo dos traders na placa de vídeo: '+ENG.name}
+ else if(ENG.fb){el.textContent='⚠ Processador';el.className='eng fb';el.title='Seu navegador ou placa não aceitou o cálculo na placa de vídeo. Os traders continuam no processador.'}
+ else{el.textContent='Ligando placa…';el.className='eng'}}
 const MIN=20,DD=.03;const newQ=()=>({n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0});
 traders.forEach((e,i)=>{e.lh=newHH().h;e.ld=newHH().d;e.q=newQ();e.rec={};e.L=newLearn();e.coins=[...e.p.coins];e.cp={};e.bal=STAKE;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.tried=new Set();e.wait=1+i;e.k=i;e.pos=null;e.stopped=false;e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.last=null});
 let swaps=0,passes=0,approved=0,rejected=0,lastEvt='Nada ainda. A Bia está olhando o mercado.';
@@ -470,7 +528,7 @@ const CW=Math.floor((SW-12)/2),s2=slot(2,2),rp=box(s2.sx+7+CW,s2.sy+13,SW-12-CW,
 rp.innerHTML='<div class="ph"><span>Relatório geral</span></div><div class="who">Entregue: <b id="ent"></b></div><div class="big"></div><div class="res"></div><ol></ol><div class="soc"></div>';
 const bBig=rp.querySelector('.big'),bRes=rp.querySelector('.res'),bList=rp.querySelector('ol'),bLast=rp.querySelector('.soc');
 const s3=slot(2,2),cp=box(s3.sx+4,s3.sy+13,CW,115,'#e8794f','ctl');
-cp.innerHTML=`<div class="ph"><span>Meu painel</span></div>
+cp.innerHTML=`<div class="ph"><span>Meu painel</span><small id="engst" class="eng"></small></div>
 <div class="acc"><button type="button" class="sel" aria-pressed="true">Simulada</button><button type="button" disabled title="Bloqueada por segurança até configurarmos juntos">Real (em breve)</button></div>
 <div class="flds"><label>Valor por trader<span>R$<input id="f-cap" type="number" min="100" step="100"></span></label></div>
 <div class="lrn"><b title="Vende se cair · vende se subir · quanto usa por compra">O que aprenderam <small>(cai · sobe · compra)</small></b><div id="lrn"></div></div>
@@ -487,7 +545,7 @@ $('m-where').textContent=LOCAL?'Você está no arquivo do seu computador: pode c
 $('b-api').addEventListener('click',()=>{$('m-key').value=API_K;$('m-sec').value=API_S;try{$('m-rem').checked=!!localStorage.getItem('mesa-api')}catch(e){}mOut.textContent='';modal.classList.add('on');(LOCAL?$('m-key'):$('m-close')).focus()});
 $('m-close').addEventListener('click',()=>modal.classList.remove('on'));
 addEventListener('keydown',ev=>{if(ev.key==='Escape'){modal.classList.remove('on');$('modal2').classList.remove('on')}});
-$('b-opt').addEventListener('click',()=>{document.querySelectorAll('[name=o-dev]').forEach(r=>r.checked=r.value===OPT);$('modal2').classList.add('on');$('o-save').focus()});
+$('b-opt').addEventListener('click',()=>{$('o-now').textContent='Agora: '+(OPT==='cpu'?'processador.':ENG.ok?'placa de vídeo ('+ENG.name+').':ENG.fb?'a placa não aceitou, está no processador.':'ligando a placa…');document.querySelectorAll('[name=o-dev]').forEach(r=>r.checked=r.value===OPT);$('modal2').classList.add('on');$('o-save').focus()});
 $('o-close').addEventListener('click',()=>$('modal2').classList.remove('on'));
 $('o-save').addEventListener('click',()=>{const v=(document.querySelector('[name=o-dev]:checked')||{}).value||'gpu';if(v===OPT){$('modal2').classList.remove('on');return}try{localStorage.setItem('mesa-opt',v)}catch(e){}location.reload()});
 $('m-del').addEventListener('click',()=>{API_K='';API_S='';try{localStorage.removeItem('mesa-api')}catch(e){}$('m-key').value='';$('m-sec').value='';mOut.textContent='Chave removida deste navegador.';mOut.className='';apiStatus('API: nenhuma chave',false)});
@@ -558,7 +616,7 @@ function frame(now){
  bg();desks.forEach(drawDesk);drawBoss();
  if(acc>.5&&ready){acc=0;document.getElementById('clk').textContent=hm();renderPanels();if(++tkc%8===0)renderTick()}
  requestAnimationFrame(frame)}
-start().then(()=>{renderTick();renderPanels()});requestAnimationFrame(frame);
+initEngine();start().then(()=>{renderTick();renderPanels()});requestAnimationFrame(frame);
 }
 </script>
 </body>
