@@ -73,3 +73,10 @@ def test_trechos_da_voz():
     assert all(len(p) <= 400 for p in parts)
     assert " ".join(parts).split() == txt.split()
     assert all(len(p) <= 400 for p in chunk_text("palavra " * 300))
+
+
+def test_escritorio_embutido():
+    import escritorio
+    p = escritorio.bundled()
+    assert p.exists() and b"<html" in p.read_bytes()[:2000].lower()
+    assert escritorio.RAW_URL.endswith("/main/app/escritorio/mesa-ao-vivo.html")

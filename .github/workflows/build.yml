@@ -65,6 +65,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # um instalador só; os nomes antigos (-cpu/-gpu) continuam funcionando
-          Copy-Item Output/Claudinho-Setup.exe Claudinho-Setup-cpu.exe
-          Copy-Item Output/Claudinho-Setup.exe Claudinho-Setup-gpu.exe
-          gh release upload instalador Output/Claudinho-Setup.exe Claudinho-Setup-cpu.exe Claudinho-Setup-gpu.exe --clobber
+          # nome novo (ARK-Trader-Setup.exe); os nomes antigos continuam funcionando como cópias
+          Copy-Item Output/ARK-Trader-Setup.exe Claudinho-Setup.exe
+          Copy-Item Output/ARK-Trader-Setup.exe Claudinho-Setup-cpu.exe
+          Copy-Item Output/ARK-Trader-Setup.exe Claudinho-Setup-gpu.exe
+          gh release upload instalador Output/ARK-Trader-Setup.exe Claudinho-Setup.exe Claudinho-Setup-cpu.exe Claudinho-Setup-gpu.exe --clobber

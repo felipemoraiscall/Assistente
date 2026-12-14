@@ -1,15 +1,16 @@
-# Claudinho
+# ARK Trader
 
-**Versão 3.0:** a leitura em voz alta foi removida, porque agora a conversa por voz é feita pela ligação do app Claude. O Claudinho fica só como um ícone perto do relógio, que se atualiza sozinho e vai receber as próximas funções.
+Ícone perto do relógio do Windows. **Clique nele para abrir o escritório** (a mesa de operações), no navegador.
 
-- Ícone perto do relógio: procurar atualização, iniciar com o Windows, abrir log, sair.
+- O escritório é baixado na hora do GitHub (sempre a versão mais nova); sem internet, abre a cópia que vem com o app.
+- Botão direito no ícone: abrir escritório, procurar atualização, iniciar com o Windows, abrir log, sair.
+- Ele se atualiza sozinho (só o código, poucos KB).
 
 ## Baixar
-- https://github.com/felipemoraiscall/Assistente/releases/download/instalador/Claudinho-Setup.exe
+- https://github.com/felipemoraiscall/Assistente/releases/download/instalador/ARK-Trader-Setup.exe
 
-Depois de instalado, ele se atualiza sozinho (só o código, ~100 KB).
+## Nome antigo
+Antes se chamava **Claudinho**. O programa instalado (`Claudinho.exe`) e as pastas (`%APPDATA%\Claudinho`, `%LOCALAPPDATA%\Claudinho`) mantêm o nome antigo para a atualização automática continuar funcionando.
 
-## Versões anteriores
-A versão 1.x (palavra de ativação "Claudinho", microfone, Whisper, Ollama e painel) está no histórico do git, no commit `9e6b9e8`.
-
-A versão 2.x (botão flutuante que lia o texto em voz alta) está no commit `38ff5b0`.
+- A versão 2.x (botão que lia o texto em voz alta) está no commit `38ff5b0`.
+- A versão 1.x (palavra de ativação, microfone, Whisper, Ollama e painel) está no commit `9e6b9e8`.
