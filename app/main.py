@@ -54,7 +54,7 @@ def main():
     log = logging.getLogger("claudinho")
     cfg = Config()
     log.info("ARK Trader %s (base %s)", updater.current_version(), updater.base_version())
-    icon = pystray.Icon("Claudinho", make_icon(), f"{APP} — clique para abrir o escritório")
+    icon = pystray.Icon("Claudinho", make_icon(), f"{APP} {updater.current_version()} — clique para abrir o escritório")
 
     def notify(msg):
         log.info("Aviso: %s", msg)
@@ -109,7 +109,13 @@ def main():
     adapters = gpu.list_adapters()
     escritorio.PANEL.status = {"version": updater.current_version()}
 
+    last_check = {"t": 0.0}
+
     def open_office():
+        # ao abrir o escritório, confere atualização (no máx. a cada 10 min); se houver, o app reinicia
+        if cfg["auto_update"] and time.time() - last_check["t"] > 600:
+            last_check["t"] = time.time()
+            check_update()
         try:
             escritorio.PANEL.status.update(gpu=gpu.label(cfg["gpu"], adapters))
             escritorio.open_office(cfg["gpu"], adapters)
