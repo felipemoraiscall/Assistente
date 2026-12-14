@@ -80,3 +80,22 @@ def test_escritorio_embutido():
     p = escritorio.bundled()
     assert p.exists() and b"<html" in p.read_bytes()[:2000].lower()
     assert escritorio.RAW_URL.endswith("/main/app/escritorio/mesa-ao-vivo.html")
+
+
+def test_placa_de_video():
+    import escritorio
+    import gpu
+    ads = [{"name": "Intel(R) UHD Graphics 630", "vendor": "Intel", "kind": "integrada", "vram_mb": 128, "luid": "0,1001"},
+           {"name": "NVIDIA GeForce GTX 1050", "vendor": "NVIDIA", "kind": "dedicada", "vram_mb": 4038, "luid": "0,2002"}]
+    assert gpu.classify(0x10DE, 4000) == "dedicada" and gpu.classify(0x8086, 128) == "integrada"
+    assert gpu.find("auto", ads)["name"].startswith("NVIDIA")
+    assert gpu.find("Intel(R) UHD Graphics 630", ads)["luid"] == "0,1001"
+    assert gpu.find("cpu", ads) is None and gpu.find("auto", []) is None
+    f = gpu.browser_flags("auto", ads)
+    assert "--use-adapter-luid=0,2002" in f and "--use-webgpu-power-preference=force-high-performance" in f
+    assert "--use-webgpu-power-preference=force-low-power" in gpu.browser_flags("Intel(R) UHD Graphics 630", ads)
+    assert gpu.browser_flags("cpu", ads) == ["--disable-gpu"]
+    cmd = escritorio.app_command("msedge.exe", "file:///x.html", "auto", ads)
+    assert cmd[1] == "--app=file:///x.html" and any(c.startswith("--user-data-dir=") for c in cmd)
+    url = escritorio.page_url(escritorio.bundled(), "cpu", ads)
+    assert "ark_gpu=cpu" in url

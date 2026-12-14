@@ -2,6 +2,7 @@ name: Build Claudinho
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       installers:
@@ -15,6 +16,7 @@ permissions:
 jobs:
   # Atualização leve: só o código (o app baixa sozinho)
   code:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       base_changed: ${{ steps.diff.outputs.base_changed }}
@@ -45,6 +47,24 @@ jobs:
           gh release view code-latest >/dev/null 2>&1 || gh release create code-latest --title "Atualização de código" --notes "Usado pela atualização automática do Claudinho." --prerelease
           gh release upload code-latest claudinho-code.zip version.json --clobber
           gh release view instalador >/dev/null 2>&1 || gh release create instalador --title "Claudinho - instalador" --notes "Baixe Claudinho-Setup-gpu.exe (placa NVIDIA) ou Claudinho-Setup-cpu.exe." --latest
+
+  # Em PR: testes no Windows (placas de vídeo via DXGI, achar o Edge), sem publicar nada
+  windows-test:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Testes
+        run: |
+          pip install -q rapidfuzz pytest
+          python -m pytest -q tests
+      - name: Placas e navegador (Windows de verdade)
+        working-directory: app
+        run: |
+          python -c "import gpu, escritorio, json; a = gpu.list_adapters(); print(json.dumps(a, indent=1)); b = escritorio.find_browser(); print('navegador:', b); assert b; print(escritorio.app_command(b, 'file:///x.html', 'auto', a))"
 
   installers:
     needs: code

@@ -64,6 +64,8 @@ DEFAULTS = {
     # Botão flutuante (2.0)
     "show_button": True,
     "button_pos": None,            # [x, y] na tela; None = canto direito
+    # ARK Trader
+    "gpu": "auto",                 # auto (a dedicada, se houver) | nome da placa | cpu
 }
 
 
