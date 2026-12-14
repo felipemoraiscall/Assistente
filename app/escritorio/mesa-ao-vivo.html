@@ -76,6 +76,9 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .chst{pointer-events:auto;font:600 .85em "Nunito Sans",sans-serif;color:var(--mut);background:none;border:0;cursor:pointer;padding:0}.chst.fb{color:#e8c547}
 .mbox.ideas{width:min(94%,560px);max-height:90%;grid-template-rows:auto auto 1fr auto}.mbox.ideas ol{margin:0;padding:0;list-style:none;overflow:auto;display:grid;gap:8px;min-height:0}.mbox.ideas li{background:#2d221c;border-radius:6px;padding:6px 8px;font-size:13px;display:grid;gap:2px}.mbox.ideas small{font-weight:700}.mbox .mut{color:var(--mut)}.mbox hr{border:0;border-top:1px solid #4a372b;width:100%;margin:0}.mbox input[type=range]{accent-color:#f0b90b}
 .modal .mbox{max-height:94%;overflow:auto}
+.wait{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:7;pointer-events:auto;background:#1b130fee;border:2px solid #f0b90b;border-radius:10px;padding:12px 16px;display:grid;gap:8px;text-align:center;color:var(--ink);font:14px/1.35 "Nunito Sans",sans-serif;box-shadow:0 6px 20px #0008}.wait[hidden]{display:none}.wait b{font:700 20px "Pixelify Sans",monospace;color:#f0b90b}.wait div{display:flex;gap:8px;justify-content:center}.wait button{min-height:40px;padding:0 14px;border:0;border-radius:8px;font:700 14px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.wait button.pri{background:#f0b90b;color:#1b120d}
+.iast{display:flex;justify-content:space-between;gap:4px;align-items:baseline;font-size:.85em;color:var(--mut);white-space:nowrap;flex:none}.iast span{overflow:hidden;text-overflow:ellipsis;min-width:0}.iast .ok{color:#4fd17f}.iast .fb{color:#e8c547}
+.pers{font:600 .78em "Nunito Sans",sans-serif;color:var(--mut);margin-left:4px}
 .ctl .lrn{flex:1;min-height:0;overflow:auto}.ctl .btns,.ctl .foot{flex:none}
 </style>
 </head>
@@ -123,6 +126,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 <ol id="i-list"></ol>
 <div class="row"><button id="i-close" type="button">Fechar</button></div>
 </div></div>
+<div class="wait" id="wait"><b>⏳ Aguardando a API da Binance</b><span>A equipe só começa depois que a chave for conectada.</span><div><button id="w-api" type="button" class="pri">Colocar chave</button><button id="w-sim" type="button">Treinar sem chave</button></div></div>
 <div class="note">Carregando preços…</div>
 </div></div></main>
 <script>
@@ -134,6 +138,13 @@ const cv=document.getElementById('c');cv.width=W;cv.height=H;let ctx=cv.getConte
 {const st=document.getElementById('stage'),wr=document.querySelector('.wrap');st.style.setProperty('--u',`calc(100cqw / ${W})`);if(innerWidth>=760)wr.style.width=`min(100%, calc((100vh - 58px) * ${W} / ${H}))`}
 const P=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+const PERS={'Léo':{tag:'animado',d:'animado e otimista, fala com energia e gírias leves, comemora tudo',rate:1.12,pitch:1.1,bias:1},
+ 'Kaio':{tag:'cauteloso',d:'cauteloso e desconfiado, sempre pensa primeiro no risco e no que pode dar errado',rate:.94,pitch:.9,bias:-1},
+ 'Carla':{tag:'competitiva',d:'competitiva, gosta de comparar resultados e provocar os colegas de leve, sem ofender',rate:1.08,pitch:1.05,bias:1},
+ 'Tales':{tag:'brincalhão',d:'brincalhão, faz piada com quase tudo, mas conhece bem os números',rate:1.05,pitch:1.15,bias:0},
+ 'Marina':{tag:'gentil',d:'gentil e paciente, gosta de ajudar e encorajar os colegas',rate:.98,pitch:1.05,bias:-1},
+ 'Rui':{tag:'sério',d:'sério e direto, fala pouco, sem rodeios, sempre com números',rate:.92,pitch:.8,bias:0},
+ 'Bia':{tag:'analista',d:'observadora e didática, explica o mercado de forma simples',rate:1,pitch:1,bias:0}};
 function sh(hex,a){const n=parseInt(hex.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(a<0?v*(1+a):v+(255-v)*a)));return '#'+((1<<24)|(f(n>>16)<<16)|(f(n>>8&255)<<8)|f(n&255)).toString(16).slice(1)}
 function mix(a,b,t){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),m=(s)=>Math.round(((A>>s)&255)*(1-t)+((B>>s)&255)*t);return `rgb(${m(16)},${m(8)},${m(0)})`}
 const rnd=i=>{const x=Math.sin(i*12.9898)*43758.5453;return x-Math.floor(x)};
@@ -345,7 +356,7 @@ function choose(L,k){const a=L[k],un=a.n.map((n,i)=>n?-1:i).filter(i=>i>=0);if(u
 function bestI(L,k){const a=L[k];let b=-1,bv=-1e9;a.n.forEach((n,i)=>{if(n){const m=a.s[i]/n;if(m>bv){bv=m;b=i}}});return b}
 const pctS=v=>fmt(v,v<1?1:1).replace(',0','')+'%';
 let CFG={...DEF};try{const sv=JSON.parse(localStorage.getItem('mesa-cfg')||'null');if(sv){CFG={...DEF,...sv};if(sv.cap&&!sv.lim)CFG.lim=sv.cap*traders.length;delete CFG.cap}}catch(e){}
-let STAKE=CFG.lim/traders.length,paused=false,dayStop=false;
+let STAKE=CFG.lim/traders.length,paused=false,waiting=true,dayStop=false;
 function saveCfg(){try{localStorage.setItem('mesa-cfg',JSON.stringify(CFG))}catch(e){}}
 // --- simulado ---
 const SIM=[['BTC',97200,.6],['ETH',3650,.8],['SOL',212,1.1],['BNB',690,.7],['XRP',2.31,1],['DOGE',.41,1.4],['ADA',1.05,1.1],['PEPE',.0000214,2],['SUI',4.2,1.5],['LINK',24.5,1.1],['AVAX',46,1.2],['TRX',.27,.7],['WIF',2.9,2],['FET',1.6,1.6],['TON',6.1,1],['SHIB',.0000268,1.6],['NEAR',6.8,1.3],['ARB',.95,1.4],['INJ',31,1.5],['BONK',.0000385,2.1]];
@@ -483,7 +494,7 @@ let swaps=0,passes=0,approved=0,rejected=0,lastEvt='Nada ainda. A Bia está olha
 function stepTrader(e,dt){
  if(e.pos){const m=M[e.pos.sym],r=m.price/e.pos.entry-1;
   if(T-e.pos.t0>=e.pos.hold||r>=ARMS.take[e.pos.ti]/100||r<=-ARMS.stop[e.pos.si]/100)close(e,r);return}
- if(paused||dayStop||e.stopped)return;
+ if(waiting||paused||dayStop||e.stopped)return;
  e.wait-=dt;if(e.wait>0)return;
  const sym=e.coins[e.k++%e.coins.length],m=M[sym];if(!m||!m.candles.length){e.wait=2;return}
  {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<-.6)||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid){e.wait=20;return}}
@@ -540,7 +551,7 @@ function box(x,y,w,h,col,cls){const el=mk('pan'+(cls?' '+cls:''),null,col);el.st
 function el(tag,txt,cls){const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x}
 const UI=traders.map(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0),pan=box(sx+71,sy+13,SW-76,115,e.p.col);e.pan=pan;
  pan.innerHTML='<div class="ph"><span></span><em></em></div><div class="who"></div><dl class="d4"><dt>Recebeu R$</dt><dd></dd><dt>Saldo</dt><dd></dd><dt>Ganhou</dt><dd class="up"></dd><dt>Perdeu</dt><dd class="dn"></dd><dt>Taxas</dt><dd class="dn"></dd><dt>Guardado</dt><dd class="up"></dd></dl><div class="hist"></div><div class="hrs"><div class="strip"></div><div class="htx"></div></div><div class="charts"></div><div class="last"></div>';
- pan.querySelector('.ph span').textContent=e.p.name;const dd=pan.querySelectorAll('dd'),ch=pan.querySelector('.charts');
+ {const sp=pan.querySelector('.ph span');sp.textContent=e.p.name;const pz=document.createElement('small');pz.className='pers';pz.textContent=(PERS[e.p.name]||{}).tag||'';sp.append(pz)}const dd=pan.querySelectorAll('dd'),ch=pan.querySelector('.charts');
  const rows=[0,1].map(()=>{const r=document.createElement('div');r.className='chart';const h=document.createElement('div');h.className='coin';const c=document.createElement('canvas');r.append(h,c);ch.appendChild(r);return {h,c}});
  return {e,st:pan.querySelector('.ph em'),who:pan.querySelector('.who'),rec:dd[0],bal:dd[1],gain:dd[2],loss:dd[3],fee:dd[4],sav:dd[5],hist:pan.querySelector('.hist'),strip:pan.querySelector('.strip'),htx:pan.querySelector('.htx'),rows,last:pan.querySelector('.last')}});
 const s1=slot(0,2),mp=box(s1.sx+93,s1.sy+13,2*SW-98,115,'#d9a0cf','mkt');boss.pan=mp;
@@ -554,16 +565,16 @@ cp.innerHTML=`<div class="ph"><span>Meu painel</span><small id="engst" class="en
 <div class="acc"><button type="button" class="sel" aria-pressed="true">Simulada</button><button type="button" disabled title="Bloqueada por segurança até configurarmos juntos">Real (em breve)</button></div>
 <div class="flds"><label title="Só esse valor é usado pelos bots. O lucro acima dele fica guardado e eles não mexem.">Liberado p/ bots<span>R$<input id="f-lim" type="number" min="60" step="50"></span></label></div>
 <div class="lrn"><b title="Vende se cair · vende se subir · quanto usa por compra">O que aprenderam <small>(cai · sobe · compra)</small></b><div id="lrn"></div></div>
-<div class="btns"><button id="b-pause" type="button">Pausar</button><button id="b-api" type="button">API Binance</button><button id="b-opt" type="button">Opções</button></div><div class="foot"><span class="apist" id="apist"></span><button id="b-reset" type="button" class="lnk">Zerar simulação</button></div>`;
+<div class="iast"><span id="iast">IA: …</span><button id="b-ia" type="button" class="lnk">Testar IA</button></div><div class="btns"><button id="b-pause" type="button">Pausar</button><button id="b-api" type="button">API Binance</button><button id="b-opt" type="button">Opções</button></div><div class="foot"><span class="apist" id="apist"></span><button id="b-reset" type="button" class="lnk">Zerar simulação</button></div>`;
 ['lim'].forEach(k=>{const i=document.getElementById('f-'+k);i.value=CFG[k];i.addEventListener('change',()=>{const v=parseFloat(i.value);if(!(v>0)){i.value=CFG[k];return}CFG[k]=v;saveCfg();if(k==='lim')lastEvt=`${hm()} Novo valor liberado (${rs(v)}) vale ao apertar Zerar simulação.`;renderPanels()})});
 // ---------- API Binance (só no arquivo local; só leitura no ambiente de teste) ----------
-const LOCAL=location.protocol==='file:';const DEMO='https://demo-api.binance.com';
+const LOCAL=location.protocol==='file:'||['127.0.0.1','localhost'].includes(location.hostname);const DEMO='https://demo-api.binance.com';
 let API_K='',API_S='';try{const a=JSON.parse(localStorage.getItem('mesa-api')||'null');if(a){API_K=a.k;API_S=a.s}}catch(e){}
 // ---------- conversa (IA local), voz, metas ----------
 const TIPOS={trocar_estrategia:'trocar de estratégia',stop_menor:'vender mais cedo se cair',stop_maior:'aguentar mais a queda',alvo_menor:'realizar lucro mais cedo',alvo_maior:'esperar subir mais',compra_menor:'comprar menos por vez',compra_maior:'comprar mais por vez',evitar_hora_agora:'parar nesta hora',nenhuma:'sem ideia nova'};
 const CHDEF={on:true,model:'qwen2.5:3b',url:'http://localhost:11434',voz:true,vol:.8};
 let CH={...CHDEF};try{CH={...CHDEF,...JSON.parse(localStorage.getItem('mesa-chat')||'{}')}}catch(e){}
-const CHS={st:'',err:'',busy:false,next:Date.now()+6000,nextR:Date.now()+6000,rr:0,warned:false};
+const CHS={st:'',err:'',short:'',busy:false,next:Date.now()+1500,nextR:Date.now()+6000,rr:0,warned:false};
 const saveCh=()=>{try{localStorage.setItem('mesa-chat',JSON.stringify(CH))}catch(e){}};
 const CONV=[],IDEAS=[];
 const FEM=new Set(['Carla','Marina','Bia']);
@@ -578,7 +589,7 @@ if('speechSynthesis' in window){pickVoices();speechSynthesis.addEventListener&&s
 function mkU(ent,txt){
  const fem=FEM.has(ent.p.name),pool=(fem?VOX.f:VOX.m).length?(fem?VOX.f:VOX.m):VOX.any,same=ents.filter(x=>FEM.has(x.p.name)===fem),k=same.indexOf(ent);
  const u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';if(pool.length)u.voice=pool[k%pool.length];
- const sh=Math.floor(k/Math.max(1,pool.length));u.pitch=[1,.85,1.15,.75][(k+sh)%4];u.rate=[1.05,1,1.1,.95][k%4];u.volume=CH.vol;return u}
+ const pp=PERS[ent.p.name]||{rate:1,pitch:1};u.pitch=pp.pitch;u.rate=pp.rate;u.volume=CH.vol;return u}
 // fila única: um fala de cada vez (voz e balão)
 const SQ=[];let sqBusy=false;
 function say(ent,txt,ms){return new Promise(res=>{SQ.push({ent,txt,ms,res});while(SQ.length>6)SQ.shift().res();sqRun()})}
@@ -595,14 +606,14 @@ function brief(e){const q=e.q,L=e.L,bi=k=>{const i=bestI(L,k);return i<0?null:AR
  return {nome:e.p.name,moedas:e.coins.join(' e '),estrategia:e.s.n,fase:q.phase,operacoes_na_estrategia:q.n,acerto_pct:q.n?Math.round(q.w/q.n*100):0,resultado_estrategia_reais:+q.net.toFixed(2),resultado_total_reais:+(e.bal+e.saved-STAKE).toFixed(2),lucro_guardado_reais:+e.saved.toFixed(2),ultimas_operacoes_reais:e.hist.slice(-5).map(v=>+v.toFixed(2)),
   aprendeu:{vende_se_cair_pct:bi('stop'),vende_se_subir_pct:bi('take'),usa_por_compra_pct:sz==null?null:sz*100},melhor_hora:hs[0]?hs[0].h:null,pior_hora:hs.length?hs[hs.length-1].h:null,estrategias_reprovadas:Object.keys(e.rec),ideia_anterior:e.lastIdea||null,parado_pela_protecao:e.stopped}}
 async function llm(sys,user){
- const ac=new AbortController(),to=setTimeout(()=>ac.abort(),45000);
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),120000);
  try{const r=await fetch(CH.url.replace(/\/$/,'')+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,
   body:JSON.stringify({model:CH.model,stream:false,format:'json',keep_alive:'15m',options:{temperature:.8,num_predict:140},messages:[{role:'system',content:sys},{role:'user',content:user}]})});
   if(!r.ok){const e=new Error('HTTP '+r.status);e.http=r.status;throw e}
   const j=await r.json();try{return JSON.parse((j.message&&j.message.content)||'{}')}catch(e){return {}}}
  finally{clearTimeout(to)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function choose2(e,k){if(e.pref&&e.pref.k===k)return e.pref.i;return choose(e.L,k)}
+function choose2(e,k){if(e.pref&&e.pref.k===k)return e.pref.i;const i=choose(e.L,k),b=(PERS[e.p.name]||{}).bias||0;if(b&&(k==='size'||k==='take')&&Math.random()<.25)return Math.max(0,Math.min(ARMS[k].length-1,i+b));return i}
 function applyIdea(e,ideia,agree){
  if(ideia==='nenhuma')return {ok:false,why:'sem ideia nova'};
  if(!agree)return {ok:false,why:'o colega não concordou'};
@@ -625,7 +636,7 @@ const dataOf=x=>x===boss?{nome:'Bia',papel:'analista de mercado',maiores_altas_d
 const LISTA=Object.keys(TIPOS).join(', ');
 async function talk(ent,extra,schema,payload,fb){
  const role=ent===boss?'analista de mercado da equipe':'trader';
- const r=await llm(`Você é ${ent.p.name}, ${role} num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É uma conversa real entre colegas de trabalho: português do Brasil, informal e natural, no máximo 22 palavras, com números reais dos dados quando fizer sentido. Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`,
+ const r=await llm(`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É uma conversa real entre colegas de trabalho: português do Brasil, informal e natural, no máximo 22 palavras, com números reais dos dados quando fizer sentido. Fale sempre do jeito da sua personalidade. Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`,
   JSON.stringify({...payload,conversa_recente:CONV.slice(-5)}));
  const f=clean(r.fala)||fb;
  say(ent,f);CONV.push(`${ent.p.name}: ${f}`);while(CONV.length>14)CONV.shift();if(TH)TH.push(`${ent.p.name}: ${f}`);
@@ -670,18 +681,36 @@ async function meeting(){
  if(Math.random()<.3){const x=pick(traders.filter(t=>t!==e&&t!==pt));if(x){const r3=await talk(x,`Você ouviu ${e.p.name} e ${pt.p.name} conversando ("${r1.fala}" / "${r2.fala}"). Entre na conversa só se tiver algo a acrescentar, natural. Diga se também vai testar a ideia.`,'{"fala":"...","vai_testar":false}',{seus_dados:brief(x)},'Também tô de olho nisso.');
   if(it&&it.ok&&yes(r3.vai_testar))tryIdea(entry,x,ideia,true)}}
  logThread(`${e.p.name} conversou com ${pt.p.name}`,entry)}
+function errMsg(err){
+ if(err&&err.http===403)return ['Ollama recusou a página','O Ollama recusou esta página. No Windows, rode setx OLLAMA_ORIGINS "*" e reinicie o Ollama.'];
+ if(err&&err.http===404)return [`falta o modelo ${CH.model}`,`O modelo ${CH.model} não está instalado. No terminal: ollama pull ${CH.model}`];
+ if(err&&err.http)return [`Ollama deu erro ${err.http}`,`O Ollama respondeu com erro ${err.http}.`];
+ if(err&&err.name==='AbortError')return ['Ollama demorou demais','O Ollama demorou demais para responder. O computador pode estar ocupado; tente Testar IA de novo.'];
+ return ['Ollama não encontrado','Ollama não encontrado em localhost:11434. Abra o Ollama e clique em Testar IA.']}
+function setErr(err){const [a,b]=errMsg(err);CHS.st='erro';CHS.short=a;CHS.err=b;if(!CHS.warned){CHS.warned=true;lastEvt=`${hm()} Conversa sem IA: ${b}`}}
+async function testIA(){
+ CHS.st='testando';CHS.warned=false;chatStatus();
+ try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);let r;try{r=await fetch(CH.url.replace(/\/$/,'')+'/api/tags',{signal:ac.signal})}finally{clearTimeout(to)}
+  if(!r.ok){const e=new Error('h');e.http=r.status;throw e}
+  const j=await r.json(),names=(j.models||[]).map(m=>m.name||m.model||''),want=CH.model.includes(':')?CH.model:CH.model+':latest';
+  if(!names.includes(want)){const e=new Error('m');e.http=404;throw e}
+  CHS.st='carregando';chatStatus();TH=[];
+  await talk(boss,'O sistema acabou de ligar. Dê um oi curto para a equipe, do seu jeito, comentando o mercado de hoje.','{"fala":"..."}',{seus_dados:dataOf(boss)},'Oi, pessoal! Tô ligada.');
+  logThread('Bia deu oi para a equipe',{ideas:[]});
+  CHS.st='ok';CHS.err='';CHS.short='';CHS.next=Date.now()+4000;if(!waiting)CHS.nextR=Math.min(CHS.nextR,Date.now()+8000);chatStatus();return true}
+ catch(err){setErr(err);CHS.next=Date.now()+120000;chatStatus();return false}}
 function chatTick(){
- if(!CH.on||CHS.busy||paused||Date.now()<CHS.next)return;
- const ev=EVQ.shift();if(!ev&&Date.now()<CHS.nextR)return;
- CHS.busy=true;TH=[];if(!CHS.st)CHS.st='ligando';chatStatus();
+ if(!CH.on||CHS.busy||Date.now()<CHS.next)return;
+ if(CHS.st!=='ok'){CHS.busy=true;testIA().finally(()=>{CHS.busy=false});return}
+ if(paused)return;
+ const ev=EVQ.shift();if(!ev&&(waiting||Date.now()<CHS.nextR))return;
+ CHS.busy=true;TH=[];chatStatus();
  const run=ev?{meta:onMeta,perda:onPerda,reprov:onReprov,hora:onHora}[ev.type](ev):meeting();
- run.then(()=>{CHS.st='ok';CHS.err='';CHS.next=Date.now()+15000;if(!ev)CHS.nextR=Date.now()+60000})
- .catch(err=>{CHS.st='erro';CHS.next=CHS.nextR=Date.now()+120000;EVQ.length=0;
-  CHS.err=err&&err.http===404?`O modelo ${CH.model} não está instalado. No terminal: ollama pull ${CH.model}`:err&&err.http?`O Ollama recusou (erro ${err.http}). No Windows, rode setx OLLAMA_ORIGINS "*" e reinicie o Ollama.`:'Não consegui falar com o Ollama no seu computador. Veja se ele está aberto. Se estiver, rode setx OLLAMA_ORIGINS "*" e reinicie o Ollama.';
-  if(!CHS.warned){CHS.warned=true;lastEvt=`${hm()} Conversa sem IA: ${CHS.err}`}})
- 
+ run.then(()=>{CHS.next=Date.now()+15000;if(!ev)CHS.nextR=Date.now()+60000})
+ .catch(err=>{setErr(err);CHS.next=Date.now()+120000;EVQ.length=0})
  .finally(async()=>{while(sqBusy||SQ.length)await sleep(500);CHS.busy=false;chatStatus()})}
-function chatStatus(){const el=document.getElementById('chst');if(!el)return;
+function chatStatus(){const ia=document.getElementById('iast');if(ia){ia.textContent=!CH.on?'IA: desligada':CHS.st==='ok'?`IA: conectada (${CH.model})`:CHS.st==='erro'?'IA: '+CHS.short:CHS.st==='carregando'?'IA: carregando o modelo…':'IA: testando…';ia.className=CH.on&&CHS.st==='ok'?'ok':CH.on&&CHS.st==='erro'?'fb':'';ia.title=CHS.err||''}
+ const el=document.getElementById('chst');if(!el)return;
  el.textContent=!CH.on?'💬 desligada':CHS.st==='ok'?`💬 Ideias (${IDEAS.length})`:CHS.st==='erro'?'💬 sem IA':'💬 ligando…';el.className='lnk chst'+(CH.on&&CHS.st==='erro'?' fb':'');
  const o=document.getElementById('o-chatst');if(o)o.textContent=!CH.on?'Conversa desligada.':CHS.st==='erro'?CHS.err:CHS.st==='ok'?`Conversando com ${CH.model}.`:'Ligando a IA local…'}
 function renderIdeas(){chatStatus();const ls=document.getElementById('i-list');if(!ls||!ls.isConnected)return;
@@ -707,7 +736,7 @@ setInterval(chatTick,1000);
 const $=id=>document.getElementById(id),modal=$('modal'),mOut=$('m-out'),apiSt=$('apist');
 function apiStatus(t,ok){apiSt.textContent=t;apiSt.className='apist'+(ok?' ok':'')}
 apiStatus(API_K?'API: chave salva (teste)':'API: nenhuma chave',!!API_K);
-$('m-where').textContent=LOCAL?'Você está no arquivo do seu computador: pode colocar a chave.':'Aqui na página do Claude este campo fica desligado por segurança. Abra o arquivo mesa-ao-vivo.html no seu computador para colocar a chave.';
+$('m-where').textContent=LOCAL?'Você está no seu computador: pode colocar a chave.':'Aqui na página do Claude este campo fica desligado por segurança. Abra o arquivo mesa-ao-vivo.html no seu computador para colocar a chave.';
 ['m-key','m-sec','m-rem','m-save'].forEach(id=>$(id).disabled=!LOCAL);
 $('b-api').addEventListener('click',()=>{$('m-key').value=API_K;$('m-sec').value=API_S;try{$('m-rem').checked=!!localStorage.getItem('mesa-api')}catch(e){}mOut.textContent='';modal.classList.add('on');(LOCAL?$('m-key'):$('m-close')).focus()});
 $('m-close').addEventListener('click',()=>modal.classList.remove('on'));
@@ -719,8 +748,9 @@ function vozBtn(){const b=$('b-voz');b.textContent=CH.voz?'🔊 Voz':'🔇 Sem v
 function setVoz(v){CH.voz=v;saveCh();$('o-voz').checked=v;if(!v&&'speechSynthesis' in window)speechSynthesis.cancel();vozBtn()}
 $('b-voz').addEventListener('click',()=>setVoz(!CH.voz));$('o-voz').addEventListener('change',ev=>setVoz(ev.target.checked));
 $('o-vol').addEventListener('input',ev=>{CH.vol=+ev.target.value;saveCh()});
-$('o-chat').addEventListener('change',ev=>{CH.on=ev.target.checked;saveCh();if(CH.on){CHS.next=Date.now()+1500;CHS.st='';CHS.warned=false}chatStatus()});
-$('o-model').addEventListener('change',ev=>{const v=ev.target.value.trim();if(!/^[\w.:\/-]{1,80}$/.test(v)){ev.target.value=CH.model;return}CH.model=v;saveCh();CHS.next=Date.now()+1500;CHS.st='';CHS.warned=false;chatStatus()});
+$('o-chat').addEventListener('change',ev=>{CH.on=ev.target.checked;saveCh();if(CH.on){CHS.st='';CHS.warned=false;CHS.next=0}chatStatus()});
+$('o-model').addEventListener('change',ev=>{const v=ev.target.value.trim();if(!/^[\w.:\/-]{1,80}$/.test(v)){ev.target.value=CH.model;return}CH.model=v;saveCh();CHS.st='';CHS.warned=false;CHS.next=0;chatStatus()});
+$('b-ia').addEventListener('click',()=>{if(!CHS.busy){CHS.busy=true;testIA().finally(()=>{CHS.busy=false})}});
 $('chst').addEventListener('click',()=>{$('modal3').classList.add('on');renderIdeas();$('i-close').focus()});
 $('i-close').addEventListener('click',()=>$('modal3').classList.remove('on'));
 vozBtn();chatStatus();
@@ -735,10 +765,16 @@ $('m-save').addEventListener('click',async()=>{
   const r=await fetch(`${DEMO}/api/v3/account?${q}&signature=${sig}`,{headers:{'X-MBX-APIKEY':k}}),j=await r.json();
   if(!r.ok){mOut.textContent=`A Binance recusou: ${String(j.msg||r.status).slice(0,140)}. Confira se a chave é do ambiente de teste (demo.binance.com).`;mOut.className='bad';apiStatus('API: chave com erro',false);return}
   const bals=(j.balances||[]).filter(b=>+b.free>0).slice(0,4).map(b=>`${b.asset} ${fmt(+b.free,2)}`).join(' · ');
-  mOut.textContent=`Chave funcionando. Saldo de teste: ${bals||'vazio'}. Pode sacar? ${j.canWithdraw?'SIM, crie outra chave sem saque':'não, ótimo'}.`;mOut.className=j.canWithdraw?'bad':'ok';apiStatus('API: conectada (teste)',true)}
+  mOut.textContent=`Chave funcionando. Saldo de teste: ${bals||'vazio'}. Pode sacar? ${j.canWithdraw?'SIM, crie outra chave sem saque':'não, ótimo'}.`;mOut.className=j.canWithdraw?'bad':'ok';apiStatus('API: conectada (teste)',true);if(!j.canWithdraw)startRun('Chave da Binance conectada')}
  catch(e){mOut.textContent='Não deu para falar com a Binance daqui. Confira a internet e tente de novo.';mOut.className='bad'}});
 const bPause=document.getElementById('b-pause');
-bPause.addEventListener('click',()=>{paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
+function startRun(why){if(!waiting)return;waiting=false;$('wait').hidden=true;bPause.textContent='Pausar';lastEvt=`${hm()} ${why}. A equipe começou a operar (simulado).`;CHS.nextR=Date.now()+3000;renderPanels()}
+$('w-api').addEventListener('click',()=>$('b-api').click());$('w-sim').addEventListener('click',()=>startRun('Treino sem chave'));
+bPause.textContent='Iniciar';lastEvt='Aguardando a API da Binance. Coloque a chave ou clique em Iniciar para treinar sem chave.';
+async function autoKey(){if(!LOCAL||!API_K||!API_S)return;try{const q=`omitZeroBalances=true&recvWindow=10000&timestamp=${Date.now()}`,sig=await hmac(API_S,q),r=await fetch(`${DEMO}/api/v3/account?${q}&signature=${sig}`,{headers:{'X-MBX-APIKEY':API_K}}),j=await r.json();
+ if(r.ok&&!j.canWithdraw){apiStatus('API: conectada (teste)',true);startRun('Chave salva conectada')}else apiStatus('API: chave com erro',false)}catch(e){apiStatus('API: sem conexão com a Binance',false)}}
+setTimeout(autoKey,800);
+bPause.addEventListener('click',()=>{if(waiting){startRun('Treino sem chave');return}paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
 document.getElementById('b-reset').addEventListener('click',()=>{STAKE=CFG.lim/traders.length;dayStop=false;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
  approved=0;rejected=0;traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=e.coins.join(' + ')});
  lastEvt=`${hm()} Mesa recomeçada: ${rs(CFG.lim)} liberados, ${rs(STAKE)} por trader.`;renderPanels()});
@@ -751,7 +787,7 @@ function drawMini(cv2,m,pos){
  cs.forEach((c,i)=>{const x=i*cw+cw/2,up=c.c>=c.o;g.fillStyle=up?'#4fd17f':'#ff6a5c';g.fillRect(Math.round(x)-.5,y(c.h),1,Math.max(1,y(c.l)-y(c.h)));const t=Math.min(y(c.o),y(c.c));g.fillRect(Math.round(x-cw*.35),t,Math.max(1,Math.round(cw*.7)),Math.max(1,Math.abs(y(c.o)-y(c.c))))});
  if(pos){g.strokeStyle='#e8c547';g.setLineDash([3,2]);g.beginPath();g.moveTo(0,y(pos.entry));g.lineTo(w,y(pos.entry));g.stroke();g.setLineDash([])}}
 function renderPanels(){
- UI.forEach(u=>{const e=u.e,res=e.bal+e.saved-STAKE;u.sav.textContent='+'+fmt(e.saved,2);u.rec.textContent=fmt(STAKE,0);u.st.textContent=e.stopped?'⏸ Parado':paused||dayStop?'⏸ Pausado':res>=0?'▲ Ganhando':'▼ Perdendo';u.st.className=e.stopped||paused||dayStop?'pz':res>=0?'up':'dn';
+ UI.forEach(u=>{const e=u.e,res=e.bal+e.saved-STAKE;u.sav.textContent='+'+fmt(e.saved,2);u.rec.textContent=fmt(STAKE,0);u.st.textContent=e.stopped?'⏸ Parado':waiting?'⏳ Aguardando':paused||dayStop?'⏸ Pausado':res>=0?'▲ Ganhando':'▼ Perdendo';u.st.className=e.stopped||waiting||paused||dayStop?'pz':res>=0?'up':'dn';
   const q=e.q,ph=e.stopped?'parado':q.phase==='teste'?`teste ${q.n}/${MIN}`:q.phase==='validação'?`validação ${q.vn}/${MIN}`:'aprovada ✓';
   u.who.textContent=`${e.s.n} · ${ph} · ${q.n?Math.round(q.w/q.n*100):0}% · ${brl(q.net)}`;u.who.title='estratégia · fase · acerto · resultado líquido';u.who.className='who '+(q.phase==='aprovada'?'ok':'');u.bal.textContent=fmt(e.bal,2);u.bal.className=res>=0?'up':'dn';
   u.gain.textContent='+'+fmt(e.gain,2);u.loss.textContent='−'+fmt(e.loss,2);u.fee.textContent='−'+fmt(e.fees,2);
