@@ -617,11 +617,11 @@ function stepTrader(e,dt){
  const m=M[sym];if(!m||!m.candles.length){e.why='sem preço de '+sym;e.wait=2;return}
  {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<(adoptedHour(e)?-.3:-.6))||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid&&!CFG.agr){e.why='evitando este horário (costuma dar prejuízo)';e.wait=20;return}}
  maybeTest(e);
- const cs=m.candles,lc=cs[cs.length-1],pc=cs[cs.length-2],vol=volOf(sym),need=2*2*FEE/2,weak=CFG.agr&&lc&&pc&&lc.c>lc.o&&lc.c>pc.c&&vol>=need;
- if(CFG.agr&&vol<need){e.why=`${sym} mexe pouco (${fmt(vol*100,2)}%/min; precisa de ${fmt(need*100,1)}% para vencer a taxa)`;e.wait=.7;return}
+ const cs=m.candles,lc=cs[cs.length-1],pc=cs[cs.length-2],vol=volOf(sym),need=2*FEE/2,weak=CFG.agr&&lc&&pc&&lc.c>lc.o&&lc.c>pc.c&&vol>=need;
+ if(CFG.agr&&vol<need){e.why=`${sym} mexe pouco (${fmt(vol*100,2)}%/min; precisa de ${fmt(need*100,1)}%/min para vencer a taxa)`;e.wait=.7;return}
  {const bl=(e.blk||{})[sym];if(bl>Date.now()){e.why=`não entra mais em ${sym} até ${new Date(bl).toTimeString().slice(0,5)} (perdeu 2 vezes nela)`;e.wait=1;return}
-  const c15=cs[Math.max(0,cs.length-16)],up15=c15?(lc.c/c15.o-1)*100:0;if(up15>3||(m.ch||0)>25){e.why=`${sym} já disparou (${up15>3?'+'+fmt(up15,1)+'% em 15 min':'+'+fmt(m.ch,0)+'% no dia'}): não vai correr atrás`;e.wait=1;return}}
- if(signal(e.s.n,m)||weak){const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=recAmt(e,zi),f=amt*FEE,hold=CFG.agr?120+Math.random()*240:e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35;
+  const c15=cs.length>=16?cs[cs.length-16]:null,up15=c15?(lc.c/c15.c-1)*100:0;if(up15>3||(m.ch||0)>25){e.why=`${sym} já disparou (${up15>3?'+'+fmt(up15,1)+'% em 15 min':'+'+fmt(m.ch,0)+'% no dia'}): não vai correr atrás`;e.wait=1;return}}
+ if(signal(e.s.n,m)||weak){e.lastBuy=Date.now();const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=recAmt(e,zi),f=amt*FEE,hold=CFG.agr?120+Math.random()*240:e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35;
   if(DM.on){e.rkNext=CFG.rec?Math.min(1,e.rs||0):0;demoBuy(e,sym,m,si,ti,zi,amt,hold);e.wait=3;return}
   e.pos={sym,entry:m.price,t0:T,amt,f,si,ti,zi,hold,rk:CFG.rec?Math.min(1,e.rs||0):0};e.fees+=f;e.act=`Comprou ${sym}`}
  else{e.why=`esperando sinal (${e.s.n}) · olhou ${sym}`;e.wait=CFG.agr?.7:3+Math.random()*2}}
@@ -638,7 +638,7 @@ function close(e,r,vx){
  if(!e.stopped&&e.bal<=STAKE*(1-PROT_T)){e.stopped=true;lastEvt=`${hm()} Proteção: ${e.p.name} parou depois de perder 20% do que recebeu.`;e.plate.textContent='Parado';flash(e.pan)}
  const tot=traders.reduce((a,x)=>a+x.bal,0);if(!dayStop&&tot<=traders.length*STAKE*(1-PROT_D)){dayStop=true;lastEvt=`${hm()} Proteção: a mesa perdeu 15% do total e parou por hoje.`;flash(rp)}
  {e.lz=e.lz||{};e.blk=e.blk||{};if(v<0){e.lz[p.sym]=(e.lz[p.sym]||0)+1;if(e.lz[p.sym]>=2){e.blk[p.sym]=Date.now()+30*60000;e.lz[p.sym]=0;lastEvt=`${hm()} ${e.p.name} perdeu 2 vezes em ${p.sym} e não volta nela por 30 min.`}}else e.lz[p.sym]=0}
- if(v<0&&e.hist.length>=3&&e.hist.slice(-3).every(x=>x<0)&&e.n-(e.coolN||-9)>=3){e.cool=Date.now()+10*60000;e.coolN=e.n;lastEvt=`${hm()} ${e.p.name} perdeu 3 seguidas e vai ficar 10 min sem comprar.`}
+ if(v<0&&e.hist.length>=3&&e.hist.slice(-3).every(x=>x<0)&&e.n-(e.coolN||-9)>=3){const cm=e.q.phase==='teste'?3:10;e.cool=Date.now()+cm*60000;e.coolN=e.n;lastEvt=`${hm()} ${e.p.name} perdeu 3 seguidas e vai ficar ${cm} min sem comprar.`}
  freio();
  if(!e.stopped)evalStrat(e,v)}
 const deskRes=()=>traders.reduce((s,x)=>s+x.bal+x.saved-STAKE,0);let FREIO_AT=0;
@@ -661,13 +661,14 @@ function reject(e,why){
  e.s=nx;e.tried.add(nx.n);e.sp=0;e.q=newQ();{const q2=EVQ.find(x=>x.e===e&&x.type==='reprov');if(q2)q2.info.nova=nx.n}
  lastEvt=`${hm()} ${old.n} reprovada para ${e.p.name}: ${why}. ${viaBia?`A Bia passou a próxima da lista: ${nx.n}.`:`Agora testa ${nx.n}.`}`;flash(e.pan);if(viaBia)flash(boss.pan);renderStr()}
 function flash(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
-const passLog=[];
+const passLog=[],T0=Date.now();
 function scout(){
- const hot=TOP.find(c=>c.ch>=12&&!c.to&&!traders.some(t=>t.coins.includes(c.s))&&c.candles!==undefined&&(!LIVE||c.qv>5e6));if(!hot)return;
- let best=null;traders.forEach(e=>e.coins.forEach((sym,ix)=>{if(ix===0||(e.pos&&e.pos.sym===sym)||(M[sym].at&&T-M[sym].at<90))return;const sc=(e.cp[sym]?e.cp[sym].p:0)+(M[sym].ch||0);if(!best||sc<best.sc)best={e,sym,sc}}));
+ const idle=traders.filter(e=>!e.stopped&&!e.pos&&Date.now()-(e.lastBuy||T0)>10*60000);
+ const hot=TOP.find(c=>c.ch>=(idle.length?5:12)&&c.ch<=25&&!c.to&&!traders.some(t=>t.coins.includes(c.s))&&c.candles!==undefined&&(!LIVE||c.qv>5e6));if(!hot)return;
+ let best=null;traders.forEach(e=>e.coins.forEach((sym,ix)=>{if(ix===0||(e.pos&&e.pos.sym===sym)||(M[sym].at&&T-M[sym].at<90))return;const sc=(idle.includes(e)?-1e6:0)+e.q.n*50+(e.cp[sym]?e.cp[sym].p:0)+(M[sym].ch||0);if(!best||sc<best.sc)best={e,sym,sc}}));
  if(!best)return;const {e,sym}=best;M[sym].to=null;e.coins[e.coins.indexOf(sym)]=hot.s;hot.to=e;hot.at=T;passes++;
  if(LIVE){unsub(sym);loadKlines(hot.s).then(()=>sub(hot.s))}wantHist(hot.s);
- const msg=`${hm()} Bia viu ${hot.s} +${fmt(hot.ch,1)}% no dia e passou para ${e.p.name} no lugar de ${sym}.`;
+ const msg=`${hm()} Bia viu ${hot.s} +${fmt(hot.ch,1)}% no dia e passou para ${e.p.name} no lugar de ${sym}${idle.includes(e)?' (ele estava parado sem moeda boa)':''}.`;
  passLog.unshift(msg);lastEvt=msg;e.plate.textContent=plateTx(e);flash(e.plate);flash(e.pan);flash(boss.pan)}
 function floatPnl(e,v,sym){const el=document.createElement('div');el.className='pnl '+(v>0?'up':'dn');el.textContent=`${sym} ${brl(v)}`;el.style.left=(e.d.x+16+(Math.random()*8-4))/W*100+'%';el.style.top=(e.d.y-16)/H*100+'%';ov.appendChild(el);setTimeout(()=>el.remove(),1600)}
 
