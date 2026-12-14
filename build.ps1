@@ -1,4 +1,4 @@
-# Gera dist\Claudinho\Claudinho.exe e (se o Inno Setup estiver instalado) o instalador Claudinho-Setup.exe
+# Gera dist\Claudinho\Claudinho.exe e (se o Inno Setup estiver instalado) o instalador ARK-Trader-Setup.exe
 # Uso:  powershell -ExecutionPolicy Bypass -File build.ps1        (CPU)
 
 $ErrorActionPreference = "Stop"
@@ -31,7 +31,7 @@ Remove-Item -Recurse -Force app\__pycache__ -ErrorAction SilentlyContinue
 $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 if (Test-Path $iscc) {
   & $iscc installer.iss
-  Write-Host "`nPronto: Output\Claudinho-Setup.exe"
+  Write-Host "`nPronto: Output\ARK-Trader-Setup.exe"
 } else {
   Write-Host "`nPronto: dist\Claudinho\Claudinho.exe  (instale o Inno Setup 6 para gerar o instalador)"
 }

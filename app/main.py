@@ -1,6 +1,7 @@
-"""Claudinho 3 — sem leitura em voz alta (agora a voz é a ligação do app Claude).
+"""ARK Trader — ícone perto do relógio que abre o escritório (mesa de operações).
 
-Fica só o ícone perto do relógio, que se atualiza sozinho. É a base para as próximas funções.
+Se atualiza sozinho. (Antes se chamava Claudinho; pastas e o .exe mantêm o nome antigo
+para a atualização automática continuar funcionando.)
 """
 import logging
 import os
@@ -15,17 +16,26 @@ import pystray  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
 import autostart  # noqa: E402
+import escritorio  # noqa: E402
 import hook_server  # noqa: E402
 import updater  # noqa: E402
 from config import Config, app_dir  # noqa: E402
 
 
-def make_icon(color: str = "#d97757") -> Image.Image:
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+APP = "ARK Trader"
+
+
+def make_icon(size: int = 64) -> Image.Image:
+    """Quadrado escuro com velas e uma seta verde subindo."""
+    s = size / 64
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.ellipse((2, 2, 62, 62), fill=color)
-    d.ellipse((18, 18, 46, 46), outline="white", width=6)  # um "C" simples
-    d.rectangle((36, 27, 48, 37), fill=color)
+    d.rounded_rectangle((1 * s, 1 * s, 63 * s, 63 * s), radius=12 * s, fill="#12161f", outline="#f0b90b", width=max(1, round(3 * s)))
+    for x, top, bot, col in ((14, 30, 48, "#f6465d"), (25, 26, 44, "#0ecb81"), (36, 20, 38, "#0ecb81")):
+        d.line((x * s, (top - 4) * s, x * s, (bot + 4) * s), fill=col, width=max(1, round(2 * s)))
+        d.rectangle(((x - 4) * s, top * s, (x + 4) * s, bot * s), fill=col)
+    d.line((12 * s, 52 * s, 30 * s, 40 * s, 40 * s, 44 * s, 54 * s, 16 * s), fill="#f0b90b", width=max(1, round(4 * s)), joint="curve")
+    d.polygon(((54 * s, 10 * s), (57 * s, 22 * s), (47 * s, 18 * s)), fill="#f0b90b")
     return img
 
 
@@ -42,17 +52,17 @@ def main():
     setup_logging()
     log = logging.getLogger("claudinho")
     cfg = Config()
-    log.info("Claudinho %s (base %s) — sem leitura em voz", updater.current_version(), updater.base_version())
-    icon = pystray.Icon("Claudinho", make_icon(), "Claudinho")
+    log.info("ARK Trader %s (base %s)", updater.current_version(), updater.base_version())
+    icon = pystray.Icon("Claudinho", make_icon(), f"{APP} — clique para abrir o escritório")
 
     def notify(msg):
         log.info("Aviso: %s", msg)
         try:
-            icon.notify(msg, "Claudinho")
+            icon.notify(msg, APP)
         except Exception:
             pass
 
-    # a porta local só garante um Claudinho aberto por vez
+    # a porta local só garante um ARK Trader aberto por vez
     # (e responde aos hooks antigos do Claude Code sem fazer nada)
     for attempt in range(20 if "--restarted" in sys.argv else 1):
         try:
@@ -62,7 +72,7 @@ def main():
             if attempt < 19 and "--restarted" in sys.argv:
                 time.sleep(0.5)
                 continue
-            log.error("Porta ocupada: o Claudinho já está aberto.")
+            log.error("Porta ocupada: o ARK Trader já está aberto.")
             return
 
     def quit_(*_):
@@ -95,9 +105,18 @@ def main():
     def bg(f):
         return lambda *_: threading.Thread(target=f, daemon=True).start()
 
+    def open_office():
+        try:
+            escritorio.open_office()
+        except Exception as e:
+            log.exception("Falha ao abrir o escritório")
+            notify(f"Não consegui abrir o escritório: {e}")
+
     icon.menu = pystray.Menu(
-        pystray.MenuItem(lambda item: f"Claudinho {updater.current_version()}", None, enabled=False),
-        pystray.MenuItem("Procurar atualização", bg(lambda: check_update(manual=True)), default=True),
+        pystray.MenuItem("Abrir escritório", bg(open_office), default=True),  # clique no ícone
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem(lambda item: f"{APP} {updater.current_version()}", None, enabled=False),
+        pystray.MenuItem("Procurar atualização", bg(lambda: check_update(manual=True))),
         pystray.MenuItem("Iniciar com o Windows", lambda *_: autostart.set_enabled(not autostart.is_enabled()),
                          checked=lambda item: autostart.is_enabled()),
         pystray.MenuItem("Abrir log", lambda *_: os.startfile(str(app_dir() / "claudinho.log"))),
@@ -109,8 +128,7 @@ def main():
         icon_.visible = True
         threading.Thread(target=update_loop, daemon=True).start()
         if "--restarted" in sys.argv:
-            notify("Claudinho atualizado: a leitura em voz alta foi removida. "
-                   "Para falar com o Claude, use a ligação do app.")
+            notify(f"{APP} atualizado (versão {updater.current_version()}). Clique no ícone perto do relógio para abrir o escritório.")
 
     icon.run(setup=setup)
 

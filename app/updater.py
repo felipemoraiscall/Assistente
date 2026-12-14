@@ -43,7 +43,7 @@ def code_root() -> Path:
 
 
 def _get(url, timeout=20) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "Claudinho-updater"})
+    req = urllib.request.Request(url, headers={"User-Agent": "ARK-Trader-updater"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
@@ -60,7 +60,7 @@ def install(info: dict) -> str:
     """Baixa e extrai. Retorna mensagem para o usuário."""
     if int(info.get("min_base", 0)) > base_version():
         return ("Tem uma versão nova que precisa do instalador completo. "
-                f"Baixe em github.com/{REPO}/releases/download/instalador/Claudinho-Setup.exe")
+                f"Baixe em github.com/{REPO}/releases/download/instalador/ARK-Trader-Setup.exe")
     data = _get(f"{BASE_URL}/claudinho-code.zip", timeout=60)
     dest = code_root() / info["version"]
     tmp = dest.with_name(dest.name + ".tmp")
@@ -80,7 +80,7 @@ def install(info: dict) -> str:
 
 
 def restart():
-    """Abre de novo o Claudinho (a nova instância espera esta fechar)."""
+    """Abre de novo o ARK Trader (a nova instância espera esta fechar)."""
     if getattr(sys, "frozen", False):
         args = [sys.executable, "--restarted"]
     else:

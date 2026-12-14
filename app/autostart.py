@@ -2,7 +2,7 @@
 import sys
 
 KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-NAME = "Claudinho"
+NAME = "Claudinho"  # nome antigo mantido: a chave já existe no PC
 
 
 def _cmd():
