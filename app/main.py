@@ -63,11 +63,11 @@ def main():
         except Exception:
             pass
 
-    # a porta local só garante um ARK Trader aberto por vez
+    # a porta local entrega a página do escritório e garante um ARK Trader aberto por vez
     # (e responde aos hooks antigos do Claude Code sem fazer nada)
     for attempt in range(20 if "--restarted" in sys.argv else 1):
         try:
-            hook_server.start(lambda p: None, lambda p: None)
+            hook_server.start(lambda p: None, lambda p: None, panel=escritorio.PANEL)
             break
         except OSError:
             if attempt < 19 and "--restarted" in sys.argv:

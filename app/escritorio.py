@@ -1,6 +1,8 @@
 """Abre o escritório (mesa de operações) numa janela de aplicativo.
 
 - Página: baixa a mais nova do GitHub; sem internet, usa a cópia que veio com o app.
+- Servida em http://127.0.0.1:<porta>/escritorio/ pelo servidor local do app (file:// manda
+  Origin null e o Ollama local recusa; 127.0.0.1 com porta é aceito por padrão).
 - Janela: Edge (vem no Windows) ou Chrome em modo --app — sem barra de endereço nem abas,
   com perfil próprio, para abrir um processo separado com a placa de vídeo escolhida.
 - Sem Edge/Chrome: abre no navegador padrão.
@@ -14,11 +16,13 @@ import urllib.request
 from pathlib import Path
 
 import gpu
+from config import HOOK_PORT
 from updater import REPO
 
 log = logging.getLogger(__name__)
 
 PAGE = "mesa-ao-vivo.html"
+ROUTE = f"/escritorio/{PAGE}"
 RAW_URL = f"https://raw.githubusercontent.com/{REPO}/main/app/escritorio/{PAGE}"
 
 
@@ -87,11 +91,28 @@ def find_browser() -> str | None:
     return None
 
 
-def page_url(p: Path, choice: str, adapters: list[dict]) -> str:
+class Panel:
+    """Para o servidor local: entrega a página do escritório (só ela)."""
+
+    def __init__(self):
+        self.path = None
+
+    def handle(self, method, raw_path, body, headers):
+        if method != "GET" or raw_path.split("?")[0] not in (ROUTE, "/escritorio/", "/escritorio"):
+            return None
+        p = self.path or page_path()
+        self.path = p
+        return 200, "text/html; charset=utf-8", p.read_bytes()
+
+
+PANEL = Panel()
+
+
+def page_url(choice: str, adapters: list[dict], port: int = HOOK_PORT) -> str:
     a = gpu.find(choice, adapters)
     q = urllib.parse.urlencode({"ark_gpu": "cpu" if a is None else "gpu", "ark_gpu_name": gpu.label(choice, adapters),
                                 "ark_gpu_kind": "" if a is None else a["kind"]})
-    return f"{p.as_uri()}?{q}"
+    return f"http://127.0.0.1:{port}{ROUTE}?{q}"
 
 
 def app_command(browser: str, url: str, choice: str, adapters: list[dict]) -> list[str]:
@@ -105,7 +126,8 @@ def app_command(browser: str, url: str, choice: str, adapters: list[dict]) -> li
 def open_office(choice: str = "auto", adapters: list[dict] | None = None) -> Path:
     adapters = gpu.list_adapters() if adapters is None else adapters
     p = page_path()
-    url = page_url(p, choice, adapters)
+    PANEL.path = p  # o servidor local passa a entregar esta versão
+    url = page_url(choice, adapters)
     browser = find_browser()
     if browser:
         gpu.set_windows_preference(browser, gpu.find(choice, adapters))
@@ -113,9 +135,9 @@ def open_office(choice: str = "auto", adapters: list[dict] | None = None) -> Pat
         log.info("Abrindo escritório: %s", cmd)
         subprocess.Popen(cmd, close_fds=True)
         return p
-    log.info("Sem Edge/Chrome; abrindo no navegador padrão: %s", p)
+    log.info("Sem Edge/Chrome; abrindo no navegador padrão: %s", url)
     if hasattr(os, "startfile"):
-        os.startfile(str(p))
+        os.startfile(url)
     else:
-        subprocess.Popen(["xdg-open", str(p)])
+        subprocess.Popen(["xdg-open", url])
     return p

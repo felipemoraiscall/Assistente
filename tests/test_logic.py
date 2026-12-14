@@ -97,5 +97,23 @@ def test_placa_de_video():
     assert gpu.browser_flags("cpu", ads) == ["--disable-gpu"]
     cmd = escritorio.app_command("msedge.exe", "file:///x.html", "auto", ads)
     assert cmd[1] == "--app=file:///x.html" and any(c.startswith("--user-data-dir=") for c in cmd)
-    url = escritorio.page_url(escritorio.bundled(), "cpu", ads)
-    assert "ark_gpu=cpu" in url
+    url = escritorio.page_url("cpu", ads)
+    assert url.startswith("http://127.0.0.1:") and "ark_gpu=cpu" in url
+
+
+def test_servidor_entrega_escritorio():
+    import urllib.request
+    import escritorio
+    import hook_server
+    escritorio.PANEL.path = escritorio.bundled()
+    srv = hook_server.start(lambda p: None, lambda p: None, port=47899, panel=escritorio.PANEL)
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:47899/escritorio/mesa-ao-vivo.html?ark_gpu=cpu") as r:
+            assert r.status == 200 and b"<html" in r.read()[:2000].lower()
+        try:
+            urllib.request.urlopen("http://127.0.0.1:47899/config.py")
+            assert False, "não deve servir outros arquivos"
+        except urllib.error.HTTPError as e:
+            assert e.code == 404
+    finally:
+        srv.shutdown()
