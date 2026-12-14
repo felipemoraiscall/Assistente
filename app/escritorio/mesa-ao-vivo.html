@@ -87,8 +87,8 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .vlist{font-size:12px;color:var(--mut);margin:0}.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}.vgrid label{display:grid;gap:1px;font-size:12px}.vgrid select{font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #4a372b;border-radius:4px}#modal2 .mbox{max-height:94vh;overflow:auto}
 .mic{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:8;pointer-events:auto;background:#1b130ff2;border:2px solid #f0b90b;border-radius:10px;padding:8px 12px;display:grid;gap:6px;min-width:min(90%,360px);max-width:94%;color:var(--ink);font:14px/1.35 "Nunito Sans",sans-serif;box-shadow:0 6px 20px #0008}.mic[hidden]{display:none}.mic b{color:#f0b90b;font:700 15px "Pixelify Sans",monospace}.mic input{font:14px "Nunito Sans",sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #6a5242;background:#2d221c;color:var(--ink)}.mic div{display:flex;gap:6px;justify-content:flex-end}.mic button{min-height:32px;padding:0 12px;border:0;border-radius:7px;font:700 13px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.mic button.pri{background:#f0b90b;color:#1b120d}#b-mic.on{background:#c0392b;color:#fff}
 .pan .last.meta{pointer-events:auto;display:flex;align-items:center;gap:4px;white-space:nowrap;font-weight:700;color:var(--ink)}.mbar{flex:1;height:7px;min-width:20px;background:#3a2c23;border-radius:3px;overflow:hidden;display:block}.mbar b{display:block;height:100%;width:0;background:#e8c547}.mbar.ok b{background:#4fd17f}.minp{width:4.2em;font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #e8c547;border-radius:3px}
-.pan.wide{flex-direction:row;gap:calc(var(--u) * 4)}.pan.wide .lc{flex:0 0 36%;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * 1.4)}.pan.wide .lc .last{margin-top:auto}.pan.wide .charts{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;min-width:0}
-.pan.wide .ph em{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:6px}
+.pan.wide{flex-direction:row;gap:calc(var(--u) * 4)}.pan.wide .lc{flex:0 0 52%;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * 1.4)}.pan.wide .lc .last{margin-top:auto}.pan.wide .charts{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));min-width:0;flex:1}
+.pan.wide .ph em{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:6px;flex:1 1 auto;text-align:right}.pan.wide .ph>span{flex:0 0 auto}
 .ogrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:calc(var(--u) * 4)}.ocol{display:flex;flex-direction:column;gap:1px;min-height:0;overflow:hidden}.oh{font:700 .85em 'Nunito Sans',sans-serif;color:var(--c);margin-top:2px}.ops .osum{color:var(--mut)}
 .agr{font-size:.75em;margin-left:4px;color:#f0b90b;pointer-events:auto}
 .svst{color:#6fe39a;font-weight:400}
@@ -173,16 +173,20 @@ const cv=document.getElementById('c');cv.width=W;cv.height=H;let ctx=cv.getConte
 const P=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const PERS={'Léo':{tag:'animado',d:'animado e otimista, fala com energia e gírias leves, comemora tudo, mas também cuida do risco das moedas grandes',rate:1.12,pitch:1.1,bias:1},
+ 'Kaio':{tag:'cauteloso',d:'cauteloso e desconfiado, sempre pensa primeiro no risco e no que pode dar errado',rate:.94,pitch:.9,bias:-1},
+ 'Tales':{tag:'brincalhão',d:'brincalhão, faz piada com quase tudo, mas conhece bem os números',rate:1.05,pitch:1.15,bias:0},
  'Carla':{tag:'competitiva',d:'competitiva, gosta de comparar resultados e provocar os colegas de leve, sem ofender',rate:1.08,pitch:1.05,bias:1},
  'Bia':{tag:'analista',d:'observadora e didática, explica o mercado de forma simples',rate:1,pitch:1,bias:0}};
 function sh(hex,a){const n=parseInt(hex.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(a<0?v*(1+a):v+(255-v)*a)));return '#'+((1<<24)|(f(n>>16)<<16)|(f(n>>8&255)<<8)|f(n&255)).toString(16).slice(1)}
 function mix(a,b,t){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),m=(s)=>Math.round(((A>>s)&255)*(1-t)+((B>>s)&255)*t);return `rgb(${m(16)},${m(8)},${m(0)})`}
 const rnd=i=>{const x=Math.sin(i*12.9898)*43758.5453;return x-Math.floor(x)};
 let T=0;
-const slot=(c,r)=>({sx:6+c*SW,sy:-6+r*122}),CX=W-15,TW=W-12-26;
+const slot=(c,r)=>({sx:6+c*SW,sy:-6+r*122}),CX=W-15,TW=W-12-26,HW=Math.floor((W-12-26)/2),tslot=p=>({sx:6+(p.h||0)*HW,sy:slot(0,p.r||0).sy});
 const people=[
-{id:'leo',name:'Léo',c:0,role:'t',col:'#f4a261',coins:['BTC','ETH','SOL','BNB','AVAX','SUI'],skin:'#f1c6a0',hair:'#5a3825',style:'short',shirt:'#eef0ec',pants:'#3b3f58',shoe:'#2a2a2a',acc:'headset',item:'phone',scr:'crypto'},
-{id:'carla',name:'Carla',c:0,r:1,role:'t',col:'#8cc63f',coins:['XRP','DOGE','ADA','LINK','TRX','TON'],skin:'#e8b48c',hair:'#2a1a12',style:'long',shirt:'#e76f51',pants:'#2f2a33',shoe:'#1c1c1c',acc:'none',item:'globe',scr:'stock'},
+{id:'leo',name:'Léo',c:0,role:'t',col:'#f4a261',coins:['BTC','ETH','SOL'],skin:'#f1c6a0',hair:'#5a3825',style:'short',shirt:'#eef0ec',pants:'#3b3f58',shoe:'#2a2a2a',acc:'headset',item:'phone',scr:'crypto'},
+{id:'kaio',name:'Kaio',c:0,h:1,role:'t',col:'#8fa8ff',coins:['BNB','AVAX','SUI'],skin:'#c98e62',hair:'#1d1a1a',style:'curly',shirt:'#2f3352',pants:'#2b2f3a',shoe:'#e8e8e8',acc:'glasses',item:'duck',scr:'deriv'},
+{id:'carla',name:'Carla',c:0,r:1,role:'t',col:'#8cc63f',coins:['XRP','DOGE','ADA'],skin:'#e8b48c',hair:'#2a1a12',style:'long',shirt:'#e76f51',pants:'#2f2a33',shoe:'#1c1c1c',acc:'none',item:'globe',scr:'stock'},
+{id:'tales',name:'Tales',c:0,h:1,r:1,role:'t',col:'#2a9d8f',coins:['LINK','TRX','TON'],skin:'#e0ac85',hair:'#2d2016',style:'cap',cap:'#2a6f66',shirt:'#3a3f55',pants:'#22283a',shoe:'#111111',acc:'none',item:'calc',scr:'fx'},
 {id:'bia',name:'Bia',role:'b',col:'#d9a0cf',skin:'#d9a27a',hair:'#3a2418',style:'bun',shirt:'#7a3f6e',pants:'#2e2430',shoe:'#7a3f6e',acc:'none',item:'books',scr:'fund'},
 ];
 const STR=[{n:'Scalping'},{n:'Momentum'},{n:'Rompimento'},{n:'Reversão'},{n:'Médias'},{n:'Contrário'},{n:'Tendência'}];
@@ -316,7 +320,7 @@ function drawDesk(d){
 const blinkOf=e=>(T+e.ph)%e.bp<.13;
 // ---------- mesas ----------
 const ents=people.map(p=>{const e={p,ph:Math.random()*10,bp:2.5+Math.random()*3,mug:0,state:'sit'};
- const s=p.role==='b'?slot(0,2):slot(p.c2,p.r||0);const x=s.sx+(p.role==='b'?48:40),y=s.sy+68;
+ const s=p.role==='b'?slot(0,2):tslot(p);const x=s.sx+(p.role==='b'?48:40),y=s.sy+68;
  e.d={x,y,o:e};e.x=x;e.y=y+8;return e});
 const traders=ents.filter(e=>e.p.role==='t'),desks=traders.map(e=>e.d),boss=ents.find(e=>e.p.role==='b');
 {const s=slot(0,2);cat.x=s.sx+52;cat.y=s.sy+120}
@@ -342,7 +346,7 @@ function bg(){
  let sky;if(h>=7&&h<17)sky=['#5fb4f0','#bfe6ff'];else if(h>=17&&h<19.5)sky=['#e8735a','#ffd29a'];else if(h>=5&&h<7)sky=['#8fa7e0','#ffc9a0'];else sky=['#0c1533','#2a3a6a'];
  const night=!(h>=6&&h<19);
  for(let y=0;y<H;y+=6){const r=(y/6)|0;P(0,y,W,6,r%2?'#c89a6a':'#c0915f');P(0,y,W,1,'#b5875a');for(let x=(r%3)*16;x<W;x+=48)P(x,y,1,6,'#a77a4c')}
- traders.forEach(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0);baia(sx,sy,TW,e.p.col);plant(sx+52,sy+106);P(sx+60,sy+99,7,7,'#6d7480');P(sx+60,sy+99,7,1,'#8a929e')});
+ traders.forEach(e=>{const {sx,sy}=tslot(e.p);baia(sx,sy,HW-2,e.p.col);plant(sx+52,sy+106);P(sx+60,sy+99,7,7,'#6d7480');P(sx+60,sy+99,7,1,'#8a929e')});
  {const y0=slot(0,0).sy+111,y1=slot(0,1).sy+131;P(CX-10,y0,20,y1-y0,'#9c7046');P(CX-10,y0,1,y1-y0,'#7d5634');P(CX+9,y0,1,y1-y0,'#7d5634');for(let y=y0+20;y<y1-20;y+=26)P(CX-1,y,2,12,'#b8895a')}
  [0,1].forEach(r=>{const y=slot(0,r).sy+111;P(2,y,W-4,20,'#9c7046');P(2,y,W-4,1,'#7d5634');P(2,y+19,W-4,1,'#7d5634');for(let x=10;x<W;x+=26)P(x,y+9,12,2,'#b8895a')});
  {const {sx,sy}=slot(0,2);baia(sx,sy,SW-2,'#d9a0cf');plant(sx+12,sy+124)}
@@ -370,7 +374,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='26';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='27';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -604,7 +608,7 @@ ents.forEach(e=>{const t=mk('tag',e.p.name,e.p.col);e.tagEl=t;t.style.left=pct(e
 
 function box(x,y,w,h,col,cls){const el=mk('pan'+(cls?' '+cls:''),null,col);el.style.left=pct(x);el.style.top=pcy(y);el.style.width=pct(w);el.style.height=pcy(h);return el}
 function el(tag,txt,cls){const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x}
-const UI=traders.map(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0),pan=box(sx+71,sy+13,TW-76,96,e.p.col,'wide');e.pan=pan;
+const UI=traders.map(e=>{const {sx,sy}=tslot(e.p),pan=box(sx+71,sy+13,HW-77,96,e.p.col,'wide');e.pan=pan;
  pan.innerHTML='<div class="lc"><div class="ph"><span></span><em></em></div><div class="who"></div><dl class="d4"><dt>Recebeu R$</dt><dd></dd><dt>Saldo</dt><dd></dd><dt>Ganhou</dt><dd class="up"></dd><dt>Perdeu</dt><dd class="dn"></dd><dt>Taxas</dt><dd class="dn"></dd><dt>Guardado</dt><dd class="up"></dd></dl><div class="hist"></div><div class="hrs"><div class="strip"></div><div class="htx"></div></div><div class="last"></div></div><div class="charts"></div>';
  {const sp=pan.querySelector('.ph span');sp.textContent=e.p.name;const pz=document.createElement('small');pz.className='pers';pz.textContent=(PERS[e.p.name]||{}).tag||'';const bf=document.createElement('small');bf.className='pers bf';sp.append(pz,bf);e.bfEl=bf}const dd=pan.querySelectorAll('dd'),ch=pan.querySelector('.charts');
  const rows=e.coins.map(()=>{const r=document.createElement('div');r.className='chart';const h=document.createElement('div');h.className='coin';const c=document.createElement('canvas');r.append(h,c);ch.appendChild(r);return {h,c}});
@@ -645,15 +649,20 @@ const MV=/antonio|donato|fabio|humberto|julio|nicolau|valerio|daniel|duarte|andr
  FV=/francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|maria|luciana|vitoria|camila|raquel|fernanda|ava|emma|seraphina|vivienne|jenny|aria|michelle|libby|sonia|xiaoxiao/i;
 let VAS={};
 // vozes: só pt-BR (nunca Portugal) e só as neurais "Online (Natural)"; sobrou agente sem voz boa, fala só por texto
-const VPRI=['Bia','Léo','Carla'];
+const VPRI=['Bia','Léo','Carla','Kaio','Tales'];
 const isBR=v=>/^pt[-_]BR$/i.test(v.lang),isGood=v=>isBR(v)&&/natural|online|neural/i.test(v.name),vShort=v=>v.name.replace(/^Microsoft\s+/i,'').replace(/\s*\(.*$/,'').replace(/\s+Online.*$/i,'').replace(/\s*-\s*Portuguese.*$/i,'').trim();
+const isPT=v=>/^pt[-_]PT$/i.test(v.lang);
 function pickVoices(){if(!('speechSynthesis' in window))return;
- const br=speechSynthesis.getVoices().filter(isBR),good=br.filter(isGood);
- VOX={f:good.filter(v=>FV.test(v.name)&&!MV.test(v.name)),m:good.filter(v=>MV.test(v.name)),any:good,br};
+ const all=speechSynthesis.getVoices(),br=all.filter(isBR),pt=all.filter(isPT),good=br.filter(isGood),ptGood=pt.filter(v=>/natural|online|neural/i.test(v.name));
+ const ext=[...ptGood];
+ VOX={f:good.filter(v=>FV.test(v.name)&&!MV.test(v.name)),m:good.filter(v=>MV.test(v.name)),any:good,br:[...br,...pt]};
  const ov=CH.vozes||{},used=new Set();VAS={};
- VPRI.forEach(n=>{const o=ov[n];if(o==='-'){VAS[n]={v:null,shift:0,off:true};return}if(o){const v=br.find(x=>x.name===o);if(v){VAS[n]={v,shift:0};used.add(v.name);return}}});
- VPRI.forEach(n=>{if(VAS[n])return;const pool=FEM.has(n)?VOX.f:VOX.m,v=pool.find(x=>!used.has(x.name))||good.find(x=>!used.has(x.name)&&!(FEM.has(n)?MV:FV).test(x.name));
-  if(v){used.add(v.name);VAS[n]={v,shift:0}}else VAS[n]={v:null,shift:0,off:true}});
+ VPRI.forEach(n=>{const o=ov[n];if(o==='-'){VAS[n]={v:null,shift:0,off:true};return}if(o){const v=VOX.br.find(x=>x.name===o);if(v){VAS[n]={v,shift:0};used.add(v.name);return}}});
+ const sex=(n,v)=>FEM.has(n)?!MV.test(v.name):!FV.test(v.name)||MV.test(v.name);
+ VPRI.forEach(n=>{if(VAS[n])return;const pool=FEM.has(n)?VOX.f:VOX.m,v=pool.find(x=>!used.has(x.name))||good.find(x=>!used.has(x.name)&&sex(n,x))||ext.find(x=>!used.has(x.name)&&sex(n,x));
+  if(v){used.add(v.name);VAS[n]={v,shift:0};return}
+  // sem voz livre: reaproveita uma voz do mesmo sexo com tom diferente
+  const r=[...ptGood,...good].find(x=>sex(n,x))||good[0]||ptGood[0]||br.find(x=>sex(n,x))||br[0];VAS[n]=r?{v:r,shift:1+Object.values(VAS).filter(a=>a.v===r).length}:{v:null,shift:0,off:true}});
  if(self.__vz)renderVoz()}
 if('speechSynthesis' in window){pickVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',pickVoices)}
 function mkU(ent,txt){if(!VOX.any.length)pickVoices();
@@ -887,9 +896,9 @@ function setVoz(v){CH.voz=v;saveCh();$('o-voz').checked=v;if(!v&&'speechSynthesi
 $('b-voz').addEventListener('click',()=>setVoz(!CH.voz));$('o-voz').addEventListener('change',ev=>setVoz(ev.target.checked));
 $('o-vol').addEventListener('input',ev=>{CH.vol=+ev.target.value;saveCh()});
 function renderVoz(){const L=$('o-vlist'),G=$('o-vgrid');if(!L||!G)return;const good=VOX.any||[],br=VOX.br||[];
- L.textContent=good.length?`Vozes boas (pt-BR neurais) neste computador: ${good.map(vShort).join(', ')}. ${good.length<VPRI.length?`Como são ${good.length}, ${VPRI.length-good.length} da equipe ficam só no texto.`:''}`:br.length?`Nenhuma voz neural pt-BR encontrada (só ${br.map(vShort).join(', ')}, robóticas). Abra no Edge com internet para ter Francisca, Antonio e Thalita.`:'Nenhuma voz em português do Brasil encontrada. No Edge com internet aparecem Francisca, Antonio e Thalita.';
+ L.textContent=good.length?`Vozes boas (pt-BR neurais) neste computador: ${good.map(vShort).join(', ')}. Quem fala com qual: ${VPRI.map(n=>`${n} ${VAS[n]&&VAS[n].v?vShort(VAS[n].v)+(isPT(VAS[n].v)?' (Portugal)':'')+(VAS[n].shift?' (tom diferente)':''):'só texto'}`).join(' · ')}.`:br.length?`Nenhuma voz neural pt-BR encontrada (só ${br.map(vShort).join(', ')}, robóticas). Abra no Edge com internet para ter Francisca, Antonio e Thalita.`:'Nenhuma voz em português do Brasil encontrada. No Edge com internet aparecem Francisca, Antonio e Thalita.';
  G.replaceChildren(...VPRI.map(n=>{const lb=document.createElement('label'),sel=document.createElement('select'),cur=(CH.vozes||{})[n]||'';
-  [['','Automática'],['-','Sem voz (só texto)'],...br.map(v=>[v.name,vShort(v)+(isGood(v)?'':' (robótica)')])].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o)});sel.value=cur;
+  [['','Automática'],['-','Sem voz (só texto)'],...br.map(v=>[v.name,vShort(v)+(isPT(v)?' (Portugal)':'')+(/natural|online|neural/i.test(v.name)?'':' (robótica)')])].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o)});sel.value=cur;
   const a=VAS[n];lb.append(document.createTextNode(n+(cur===''?` (${a&&a.v?vShort(a.v):'só texto'})`:'')),sel);
   sel.addEventListener('change',()=>{CH.vozes={...(CH.vozes||{})};if(sel.value)CH.vozes[n]=sel.value;else delete CH.vozes[n];saveCh();pickVoices()});return lb}))}
 self.__vz=1;renderVoz();
@@ -1118,7 +1127,7 @@ $('x-close').addEventListener('click',()=>$('modal4').classList.remove('on'));
 // ---------- Felipe fala com a equipe (microfone) ----------
 const SRec=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,micBusy=false;
 const nrm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-const NOMES=[['bia','Bia'],['leo','Léo'],['carla','Carla'],['carlinha','Carla']];
+const NOMES=[['bia','Bia'],['leo','Léo'],['carla','Carla'],['carlinha','Carla'],['kaio','Kaio'],['caio','Kaio'],['tales','Tales'],['thales','Tales']];
 function whoOf(t){const n=' '+nrm(t).replace(/[^a-z ]/g,' ')+' ';for(const [k,v] of NOMES)if(n.includes(' '+k+' '))return ents.find(x=>x.p.name===v)||boss;return boss}
 function micUI(st,tx,typing){const m=$('mic');m.hidden=!st;if(!st)return;$('mic-st').textContent=st;$('mic-tx').textContent=tx||'';$('mic-in').hidden=!typing;$('mic-ok').hidden=!typing;if(typing)$('mic-in').focus()}
 function micStop(){if(rec){try{rec.abort()}catch(e){}rec=null}$('b-mic').classList.remove('on');micUI(null)}
@@ -1136,7 +1145,7 @@ async function answerFelipe(txt){const e=whoOf(txt);micUI(`${e.p.name} está pen
 $('b-mic').addEventListener('click',()=>{if(rec||!$('mic').hidden){micStop();return}hushAll();
  if(!SRec){micUI('Escreva para a equipe','Seu navegador não tem reconhecimento de voz aqui.',true);return}
  rec=new SRec();rec.lang='pt-BR';rec.interimResults=true;rec.continuous=false;let fin='';
- $('b-mic').classList.add('on');micUI('🎤 Ouvindo… fale o nome (Bia, Léo ou Carla)','');
+ $('b-mic').classList.add('on');micUI('🎤 Ouvindo… fale o nome (Bia, Léo, Carla, Kaio, Tales)','');
  rec.onresult=ev=>{let t='';for(const r of ev.results){t+=r[0].transcript;if(r.isFinal)fin=t}$('mic-tx').textContent=t};
  rec.onerror=ev=>{const r=rec;rec=null;$('b-mic').classList.remove('on');if(ev.error==='aborted')return;micUI('Não deu para ouvir ('+(ev.error==='not-allowed'?'microfone bloqueado':ev.error==='no-speech'?'não ouvi nada':ev.error)+'). Escreva aqui:','',true)};
  rec.onend=()=>{if(!rec)return;rec=null;$('b-mic').classList.remove('on');const t=fin||$('mic-tx').textContent;if(t.trim())answerFelipe(t.trim());else micUI(null)};
@@ -1150,13 +1159,13 @@ const TK=['L','q','rec','lh','ld','bal','saved','gain','loss','fees','n','w','sw
 let RESTORED=false,savedAt=0;
 function saveState(){try{const st={v:1,t:Date.now(),STAKE,lim:CFG.lim,approved,rejected,swaps,passes,REC,AFF,TL:TL.slice(0,30),EQ:EQ.slice(-180),SYMR,STR:STR.map(x=>({n:x.n,pnl:x.pnl||0,tr:x.tr||0,w:x.w||0})),
  tr:traders.map(e=>{const o={name:e.p.name,s:e.s.n,tried:[...e.tried],pos:e.pos&&e.pos.demo&&e.pos.entry&&!e.pos.closing?{...e.pos,t0:0}:null};TK.forEach(k=>o[k]=e[k]);return o})};localStorage.setItem('mesa-state',JSON.stringify(st));savedAt=Date.now();const z=document.getElementById('svst');if(z)z.textContent='💾 salvo '+hm()}catch(e){}}
-function loadState(){try{const st=JSON.parse(localStorage.getItem('mesa-state')||'null');if(!st||st.v!==1)return;const same=Math.abs((st.lim||0)-CFG.lim)<1e-6,MK=['bal','saved','gain','loss','fees','hist','last','sp','rs','n','w','goal'];
+function loadState(){try{const st=JSON.parse(localStorage.getItem('mesa-state')||'null');if(!st||st.v!==1)return;const same=Math.abs((st.lim||0)-CFG.lim)<1e-6&&(st.tr||[]).length===traders.length,MK=['bal','saved','gain','loss','fees','hist','last','sp','rs','n','w','goal'];
  approved=st.approved||0;rejected=st.rejected||0;swaps=st.swaps||0;passes=st.passes||0;Object.assign(AFF,st.AFF||{});if(same){STAKE=st.STAKE;Object.assign(REC,st.REC||{});TL.push(...(st.TL||[]));EQ.push(...(st.EQ||[]));Object.assign(SYMR,st.SYMR||{})}
  (st.STR||[]).forEach(x=>{const s0=STR.find(y=>y.n===x.n);if(s0)Object.assign(s0,{pnl:x.pnl,tr:x.tr,w:x.w})});
  (st.tr||[]).forEach(o=>{const e=traders.find(x=>x.p.name===o.name);if(!e)return;TK.forEach(k=>{if(o[k]!==undefined&&(same||!MK.includes(k)))e[k]=o[k]});e.s=STR.find(x=>x.n===o.s)||e.s;e.tried=new Set(o.tried||[e.s.n]);e.pos=o.pos&&same?{...o.pos,t0:T-(o.pos.hold||0)}:null;e.plate.textContent=plateTx(e);
   if(e.bal<=STAKE*(1-PROT_T))e.stopped=true});
  RESTORED=true;{const z=document.getElementById('svst');if(z)z.textContent='💾 carregado'}lastEvt=`${hm()} Aprendizado de antes carregado: ${traders.map(e=>`${e.p.name} com ${e.n} operações`).join(', ')}.`}catch(e){}}
-loadState();if(CFG.meta)traders.forEach(e=>{if(e.goal){e.goal.pct=CFG.meta;e.goal.by='Felipe'}});setInterval(saveState,20000);addEventListener('beforeunload',saveState);addEventListener('pagehide',saveState);
+loadState();if(CFG.lim<traders.length*35)lastEvt=`${hm()} Atenção: com ${traders.length} traders, a conta Demo precisa de pelo menos ${rs(traders.length*35)} liberados (a Binance pede ~US$ 5 por compra).`;if(CFG.meta)traders.forEach(e=>{if(e.goal){e.goal.pct=CFG.meta;e.goal.by='Felipe'}});setInterval(saveState,20000);addEventListener('beforeunload',saveState);addEventListener('pagehide',saveState);
 {const v=document.getElementById('ver');if(v){v.textContent='v'+PAGE_V;v.title='Versão do escritório'+(APPV?' · app '+APPV:'')}}
 // ---------- loop ----------
 let last=performance.now(),acc=0,sc=8,tkc=0;
