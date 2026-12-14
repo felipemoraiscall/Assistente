@@ -367,7 +367,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='21';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='22';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -732,14 +732,18 @@ const LISTA=Object.keys(TIPOS).join(', ');
 async function talk(ent,extra,schema,payload,fb,oth){if(oth)payload={...payload,sua_amizade_com_quem_fala_0a100:aff(ent,oth)};
  const role=ent===boss?'analista de mercado da equipe':'trader';
  if(PQ&&PQ.to===ent)PQ=null;
- const sys=`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É papo real entre parceiros de trampo: português do Brasil bem despojado, com gírias (da hora, que massa, boto fé, maneiro, se liga, flagrou?, mano, véi); um palavrão leve de vez em quando pode, nunca contra alguém. Frases curtas, no máximo 20 palavras, com números reais dos dados quando fizer sentido. Se a amizade com o colega for alta, seja mais próximo; se for baixa, mais seco. Fale sempre do jeito da sua personalidade. Você é ${FEM.has(ent.p.name)?'mulher: use concordância no feminino ao falar de si (ex.: "tô animada")':'homem: use concordância no masculino ao falar de si (ex.: "tô animado")'}. Escreva frases completas e coerentes, com palavras reais do português (nada de palavra inventada ou cortada), e fale sempre do assunto: resultado, estratégia, moedas ou mercado. Exemplos de bom tom: "Boa, Carla! Fechei mais duas no verde, tô com +R$ 4,20 hoje." / "Se liga: o BTC tá andando de lado, vou segurar a mão um pouco." / "Pô, perdi três seguidas, vou reduzir o tamanho das compras." Só fale de fatos que estão nos dados: se você ou o colega ainda não fizeram operação (operacoes_feitas 0), não comemore nem diga "boa"; fale do motivo (motivo_agora) ou do mercado. Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`;
- const usr=JSON.stringify({...payload,conversa_recente:CONV.slice(-5)});
- let r;try{r=await llm(sys,usr);if(badFala(r.fala))r=await llm(sys,usr,0,.35)}catch(x){if(!TH||!TH.length)throw x;r={}}
- let f=clean(r.fala);if(badFala(f)||CONV.slice(-6).includes(`${ent.p.name}: ${f}`))f=fb;
+ const sys=`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É papo real entre parceiros de trampo: português do Brasil bem despojado, com gírias variadas (da hora, que massa, boto fé, maneiro, flagrou?, mano, véi, suave, pode crer, tá ligado), sem repetir a mesma gíria; um palavrão leve de vez em quando pode, nunca contra alguém. Frases curtas, no máximo 20 palavras, com números reais dos dados quando fizer sentido. Se a amizade com o colega for alta, seja mais próximo; se for baixa, mais seco. Fale sempre do jeito da sua personalidade. Você é ${FEM.has(ent.p.name)?'mulher: use concordância no feminino ao falar de si (ex.: "tô animada")':'homem: use concordância no masculino ao falar de si (ex.: "tô animado")'}. Escreva frases completas e coerentes, com palavras reais do português (nada de palavra inventada ou cortada), e fale sempre do assunto: resultado, estratégia, moedas ou mercado. Exemplos só de tom (não copie): "Fechei mais duas no verde, tô com +R$ 4,20 hoje." / "O BTC tá andando de lado, vou segurar a mão um pouco." / "Perdi três seguidas, vou reduzir o tamanho das compras." Só fale de fatos que estão nos dados: se você ou o colega ainda não fizeram operação (operacoes_feitas 0), não comemore nem diga "boa"; fale do motivo (motivo_agora) ou do mercado. Nada de discurso. Proibido repetir ou parafrasear as falas em ja_foi_dito, e não comece a frase com as mesmas palavras delas. Traga sempre um fato novo dos dados. ${extra} Responda só em JSON: ${schema}`;
+ const usr=JSON.stringify({...payload,conversa_recente:CONV.slice(-5),ja_foi_dito:SAID.slice(-10)});
+ let r;try{r=await llm(sys,usr);if(badFala(r.fala)||isRep(r.fala))r=await llm(sys,usr,0,.9)}catch(x){if(!TH||!TH.length)throw x;r={}}
+ let f=clean(r.fala);if(badFala(f)||isRep(f)){f=fb;if(isRep(fb)){if(TH&&TH.length)return {...r,fala:'',skip:true};const q=new Error('nada novo');q.quiet=true;throw q}}
+ SAID.push(f);while(SAID.length>40)SAID.shift();
  SPK[ent.p.name]=(SPK[ent.p.name]||0)+1;SPT[ent.p.name]=Date.now();say(ent,f);CONV.push(`${ent.p.name}: ${f}`);while(CONV.length>14)CONV.shift();if(TH)TH.push(`${ent.p.name}: ${f}`);
  if(oth&&f.includes('?'))PQ={from:ent,to:oth,q:f};
  return {...r,fala:f}}
-let TH=null,PQ=null;const SPK={},SPT={};
+let TH=null,PQ=null;const SPK={},SPT={},SAID=[];
+// repetição: mesmas palavras de uma fala recente ou mesmo começo
+const wset=t=>new Set(nrm(String(t||'')).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2));
+const isRep=t=>{const a=wset(t),st=nrm(String(t||'')).split(/\s+/).slice(0,2).join(' ');if(!a.size)return false;return SAID.slice(-25).some(x=>{const b=wset(x);let k=0;a.forEach(w=>{if(b.has(w))k++});return k/Math.max(1,Math.min(a.size,b.size))>.6||(st.length>4&&nrm(x).split(/\s+/).slice(0,2).join(' ')===st)})};
 // quem falou menos recentemente tem mais chance de falar
 const quiet=x=>{const ago=(Date.now()-(SPT[x.p.name]||0))/60000;return Math.min(12,1+ago)/(1+(SPK[x.p.name]||0)*.15)};
 const pickQ=(arr,extra)=>pickW(arr,x=>quiet(x)*(extra?extra(x):1));
@@ -815,13 +819,13 @@ function chatTick(){
  if(!CH.on||CHS.busy||Date.now()<CHS.next)return;
  if(CHS.st!=='ok'){CHS.busy=true;testIA().finally(()=>{CHS.busy=false});return}
  if(paused)return;
- const due=!waiting&&Date.now()>=CHS.nextR,biaDue=!waiting&&Date.now()-(SPT['Bia']||CHS.t0||(CHS.t0=Date.now()))>240000,shy=traders.some(x=>Date.now()-(SPT[x.p.name]||0)>300000);
+ const news=TL.length+passes,fresh=news!==CHS.lastNews||Date.now()-(CHS.lastNT||0)>900000,due=!waiting&&fresh&&Date.now()>=CHS.nextR,biaDue=!waiting&&fresh&&Date.now()-(SPT['Bia']||CHS.t0||(CHS.t0=Date.now()))>420000,shy=traders.some(x=>Date.now()-(SPT[x.p.name]||0)>300000);
  const ev=biaDue||(due&&shy&&CHS.lastEv)?null:EVQ.shift();if(!ev&&!biaDue&&(waiting||!due))return;CHS.lastEv=!!ev;
  CHS.busy=true;TH=[];chatStatus();
  const tk=ev&&(ev.type==='visita'||ev.type==='copa')?[ev.e,ev.info.pt]:[];tk.forEach(x=>x.talking=true);
  const run=!ev&&biaDue?biaTalk():ev?{meta:onMeta,perda:onPerda,reprov:onReprov,hora:onHora,visita:v=>meeting(v.e,v.info.pt),copa:v=>meeting(v.e,v.info.pt)}[ev.type](ev):meeting();
- run.then(()=>{CHS.next=Date.now()+15000;if(!ev&&!biaDue)CHS.nextR=Date.now()+60000})
- .catch(err=>{setErr(err);CHS.next=Date.now()+120000;EVQ.length=0})
+ run.then(()=>{CHS.next=Date.now()+15000;if(!ev){CHS.lastNews=TL.length+passes;CHS.lastNT=Date.now()}if(!ev&&!biaDue)CHS.nextR=Date.now()+60000})
+ .catch(err=>{if(err&&err.quiet){CHS.next=Date.now()+30000;if(TH&&TH.length)logThread('Conversa curta',{ideas:[]});TH=null;return}setErr(err);CHS.next=Date.now()+120000;EVQ.length=0})
  .finally(async()=>{while(sqBusy||SQ.length)await sleep(500);tk.forEach(x=>x.talking=false);CHS.busy=false;chatStatus()})}
 function chatStatus(){const ia=document.getElementById('iast');if(ia){ia.textContent=!CH.on?'IA: desligada':CHS.st==='ok'?`IA: conectada (${CH.model})`:CHS.st==='erro'?'IA: '+CHS.short:CHS.st==='carregando'?'IA: carregando o modelo…':'IA: testando…';ia.className=CH.on&&CHS.st==='ok'?'ok':CH.on&&CHS.st==='erro'?'fb':'';ia.title=CHS.err||''}
  const el=document.getElementById('chst');if(!el)return;
