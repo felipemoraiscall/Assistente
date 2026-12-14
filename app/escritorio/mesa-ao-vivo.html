@@ -486,14 +486,14 @@ function stepTrader(e,dt){
  if(paused||dayStop||e.stopped)return;
  e.wait-=dt;if(e.wait>0)return;
  const sym=e.coins[e.k++%e.coins.length],m=M[sym];if(!m||!m.candles.length){e.wait=2;return}
- {const hs=hourScore(e,brT(Date.now()).h);e.avoid=(hs.ok&&hs.sc<-.6)||e.skipH===brT(Date.now()).h;if(e.avoid){e.wait=20;return}}
+ {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<-.6)||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid){e.wait=20;return}}
  if(signal(e.s.n,m)){const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=e.bal*ARMS.size[zi],f=amt*FEE;e.pos={sym,entry:m.price,t0:T,amt,f,si,ti,zi,hold:e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35};e.fees+=f;e.act=`Comprou ${sym}`}
  else e.wait=3+Math.random()*2}
 function close(e,r){
  const p=e.pos,f2=p.amt*(1+r)*FEE,v=p.amt*r-p.f-f2;e.fees+=f2;e.pos=null;e.wait=2+Math.random()*3;
  const s=e.s;e.bal+=v;if(e.bal>STAKE){e.saved+=e.bal-STAKE;e.bal=STAKE}e.sp+=v;e.n++;if(v>0){e.w++;e.gain+=v}else e.loss-=v;s.pnl+=v;s.tr++;if(v>0)s.w++;
  (e.cp[p.sym]=e.cp[p.sym]||{p:0,n:0});e.cp[p.sym].p+=v;e.cp[p.sym].n++;e.last={v,sym:p.sym};
- e.hist.push(v);if(e.hist.length>18)e.hist.shift();floatPnl(e,v,p.sym);ideaTrack(e,v);goals(e);
+ e.hist.push(v);if(e.hist.length>18)e.hist.shift();floatPnl(e,v,p.sym);ideaTrack(e,v);goals(e);if(v<=-STAKE*.01)evt('perda',e,{txt:`acabou de perder ${brl(v)} numa operação de ${p.sym}`});else if(e.hist.length>=3&&e.hist.slice(-3).every(x=>x<0))evt('perda',e,{txt:`perdeu as últimas 3 operações (${e.hist.slice(-3).map(x=>brl(x)).join(', ')})`});
  {const {h,d}=brT(Date.now()),r2=v/p.amt*100;e.lh[h].s+=r2;e.lh[h].n++;e.ld[d].s+=r2;e.ld[d].n++}
  {const L=e.L,ret=v/p.amt*100;L.stop.s[p.si]+=ret;L.stop.n[p.si]++;L.take.s[p.ti]+=ret;L.take.n[p.ti]++;L.size.s[p.zi]+=v;L.size.n[p.zi]++;L.tot++;}
  if(!e.stopped&&e.bal<=STAKE*(1-PROT_T)){e.stopped=true;lastEvt=`${hm()} Proteção: ${e.p.name} parou depois de perder 20% do que recebeu.`;e.plate.textContent='Parado';flash(e.pan)}
@@ -507,9 +507,9 @@ function evalStrat(e,v){const q=e.q;q.n++;q.net+=v;if(v>0)q.w++;q.peak=Math.max(
 function reject(e,why){
  const old=e.s,q=e.q;e.rec[old.n]={net:q.net,n:q.n};rejected++;swaps++;e.sw++;
  const cand=STR.filter(x=>!e.tried.has(x.n));
- if(!cand.length){e.stopped=true;e.plate.textContent='Parado';lastEvt=`${hm()} ${e.p.name} testou as ${STR.length} estratégias e nenhuma passou. Parou para não perder mais.`;flash(e.pan);return}
+ if(!/equipe/.test(why))evt('reprov',e,{velha:old.n,motivo:why,nova:null});if(!cand.length){e.stopped=true;e.plate.textContent='Parado';lastEvt=`${hm()} ${e.p.name} testou as ${STR.length} estratégias e nenhuma passou. Parou para não perder mais.`;flash(e.pan);return}
  const known=cand.filter(x=>x.tr>4),nx=known.length&&Math.random()<.5?known.sort((a,b)=>b.pnl/b.tr-a.pnl/a.tr)[0]:pick(cand);
- e.s=nx;e.tried.add(nx.n);e.sp=0;e.q=newQ();
+ e.s=nx;e.tried.add(nx.n);e.sp=0;e.q=newQ();{const q2=EVQ.find(x=>x.e===e&&x.type==='reprov');if(q2)q2.info.nova=nx.n}
  lastEvt=`${hm()} ${old.n} reprovada para ${e.p.name}: ${why}. Agora testa ${nx.n}.`;flash(e.pan)}
 function flash(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 const passLog=[];
@@ -563,7 +563,7 @@ let API_K='',API_S='';try{const a=JSON.parse(localStorage.getItem('mesa-api')||'
 const TIPOS={trocar_estrategia:'trocar de estratégia',stop_menor:'vender mais cedo se cair',stop_maior:'aguentar mais a queda',alvo_menor:'realizar lucro mais cedo',alvo_maior:'esperar subir mais',compra_menor:'comprar menos por vez',compra_maior:'comprar mais por vez',evitar_hora_agora:'parar nesta hora',nenhuma:'sem ideia nova'};
 const CHDEF={on:true,model:'qwen2.5:3b',url:'http://localhost:11434',voz:true,vol:.8};
 let CH={...CHDEF};try{CH={...CHDEF,...JSON.parse(localStorage.getItem('mesa-chat')||'{}')}}catch(e){}
-const CHS={st:'',err:'',busy:false,next:Date.now()+6000,rr:0,warned:false};
+const CHS={st:'',err:'',busy:false,next:Date.now()+6000,nextR:Date.now()+6000,rr:0,warned:false};
 const saveCh=()=>{try{localStorage.setItem('mesa-chat',JSON.stringify(CH))}catch(e){}};
 const CONV=[],IDEAS=[];
 const FEM=new Set(['Carla','Marina','Bia']);
@@ -575,17 +575,20 @@ function pickVoices(){if(!('speechSynthesis' in window))return;const vs=speechSy
  const F=/francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|maria|luciana|vitoria|camila/i,Mm=/antonio|donato|fabio|humberto|julio|nicolau|valerio|daniel|felipe|ricardo/i;
  VOX={f:vs.filter(v=>F.test(v.name)),m:vs.filter(v=>Mm.test(v.name)),any:vs}}
 if('speechSynthesis' in window){pickVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',pickVoices)}
-let spQ=0;
-function speak(ent,txt){
- if(!CH.voz||!('speechSynthesis' in window)||spQ>3)return;
+function mkU(ent,txt){
  const fem=FEM.has(ent.p.name),pool=(fem?VOX.f:VOX.m).length?(fem?VOX.f:VOX.m):VOX.any,same=ents.filter(x=>FEM.has(x.p.name)===fem),k=same.indexOf(ent);
  const u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';if(pool.length)u.voice=pool[k%pool.length];
- const sh=Math.floor(k/Math.max(1,pool.length));u.pitch=[1,.85,1.15,.75][(k+sh)%4];u.rate=[1.05,1,1.1,.95][k%4];u.volume=CH.vol;
- spQ++;u.onend=u.onerror=()=>{spQ=Math.max(0,spQ-1)};speechSynthesis.speak(u)}
-function say(ent,txt,ms){
- if(ent.bub)ent.bub.remove();const b=document.createElement('div');b.className='bub';b.textContent=txt;
- b.style.left=ent.d.x/W*100+'%';b.style.top=(ent.d.y-20)/H*100+'%';ov.appendChild(b);ent.bub=b;
- setTimeout(()=>{if(ent.bub===b){b.remove();ent.bub=null}},ms||Math.max(6000,txt.length*90));speak(ent,txt)}
+ const sh=Math.floor(k/Math.max(1,pool.length));u.pitch=[1,.85,1.15,.75][(k+sh)%4];u.rate=[1.05,1,1.1,.95][k%4];u.volume=CH.vol;return u}
+// fila única: um fala de cada vez (voz e balão)
+const SQ=[];let sqBusy=false;
+function say(ent,txt,ms){return new Promise(res=>{SQ.push({ent,txt,ms,res});while(SQ.length>6)SQ.shift().res();sqRun()})}
+async function sqRun(){if(sqBusy)return;sqBusy=true;while(SQ.length){const it=SQ.shift();await showLine(it);it.res();await sleep(450)}sqBusy=false}
+function showLine({ent,txt,ms}){return new Promise(done=>{
+ const b=document.createElement('div');b.className='bub';b.textContent=txt;b.style.left=ent.d.x/W*100+'%';b.style.top=(ent.d.y-20)/H*100+'%';ov.appendChild(b);ent.bub=b;
+ const t0=Date.now(),minT=ms||Math.max(2500,txt.length*70);let end=false;
+ const fin=()=>{if(end)return;end=true;const w=Math.max(0,1800-(Date.now()-t0));setTimeout(()=>{b.remove();if(ent.bub===b)ent.bub=null;done()},w)};
+ if(CH.voz&&'speechSynthesis' in window&&CH.vol>0){const u=mkU(ent,txt);u.onend=fin;u.onerror=()=>setTimeout(fin,Math.max(0,minT-(Date.now()-t0)));speechSynthesis.speak(u);setTimeout(fin,txt.length*130+6000)}
+ else setTimeout(fin,minT)})}
 // dados reais para a conversa
 function brief(e){const q=e.q,L=e.L,bi=k=>{const i=bestI(L,k);return i<0?null:ARMS[k][i]};
  const hs=Array.from({length:24},(_,h)=>({h,...hourScore(e,h)})).filter(x=>x.ok).sort((a,b)=>b.sc-a.sc),sz=bi('size');
@@ -614,43 +617,84 @@ function applyIdea(e,ideia,agree){
 function ideaTrack(e,v){const p=e.pref;if(!p)return;p.net+=v;p.n++;if(--p.left>0)return;
  e.lastIdea={ideia:TIPOS[p.ideia],operacoes:p.n,resultado_reais:+p.net.toFixed(2),deu_certo:p.net>0};if(p.rec)p.rec.res=p.net;
  lastEvt=`${hm()} ${e.p.name}: a ideia "${TIPOS[p.ideia]}" ${p.net>0?'deu certo':'não deu certo'} (${brl(p.net)} em ${p.n} operações).`;e.pref=null;renderIdeas()}
+const EVQ=[];
+let lastHora=0;
+function evt(type,e,info){if(!CH.on)return;if(type==='hora'){if(Date.now()-lastHora<600000)return;lastHora=Date.now()}if(EVQ.some(x=>x.e===e&&x.type===type))return;EVQ.push({type,e,info});while(EVQ.length>3)EVQ.shift()}
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const dataOf=x=>x===boss?{nome:'Bia',papel:'analista de mercado',maiores_altas_do_dia:TOP.slice(0,4).map(c=>`${c.s} ${c.ch>=0?'+':''}${c.ch.toFixed(1)}%`)}:brief(x);
+const LISTA=Object.keys(TIPOS).join(', ');
+async function talk(ent,extra,schema,payload,fb){
+ const role=ent===boss?'analista de mercado da equipe':'trader';
+ const r=await llm(`Você é ${ent.p.name}, ${role} num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É uma conversa real entre colegas de trabalho: português do Brasil, informal e natural, no máximo 22 palavras, com números reais dos dados quando fizer sentido. Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`,
+  JSON.stringify({...payload,conversa_recente:CONV.slice(-5)}));
+ const f=clean(r.fala)||fb;
+ say(ent,f);CONV.push(`${ent.p.name}: ${f}`);while(CONV.length>14)CONV.shift();if(TH)TH.push(`${ent.p.name}: ${f}`);
+ return {...r,fala:f}}
+let TH=null;
+const yes=v=>v===true||v==='true'||v==='sim';
+function tryIdea(entry,who,ideia,agree){if(who===boss||ideia==='nenhuma')return;const res=applyIdea(who,ideia,agree),it={who:who.p.name,ideia,ok:res.ok,why:res.why||'',res:null};if(res.ok&&who.pref)who.pref.rec=it;entry.ideas.push(it);return it}
+function logThread(title,entry){entry.lines=TH||[];TH=null;entry.t=hm();entry.title=title;IDEAS.unshift(entry);if(IDEAS.length>40)IDEAS.pop();
+ const ok=entry.ideas.filter(i=>i.ok);lastEvt=`${hm()} ${title}${ok.length?': '+ok.map(i=>`${i.who} vai testar "${TIPOS[i.ideia]}"`).join(', '):''}.`;renderIdeas()}
+async function onMeta(ev){
+ const h=ev.e,cand=shuf(traders.filter(x=>x!==h)).concat(Math.random()<.35?[boss]:[]),rx=shuf(cand).slice(0,Math.random()<.45?2:1),a=rx[0],entry={lines:[],ideas:[]};
+ const r1=await talk(a,`${h.p.name} acabou de bater a meta "${ev.info.meta}" e ganhou ${ev.info.premio}. Reaja como colega de verdade: dê parabéns do seu jeito e, se tiver curiosidade, pergunte como fez ou peça uma dica.`,'{"fala":"...","pergunta":true}',{seus_dados:dataOf(a),colega:brief(h)},`Boa, ${h.p.name}!`);
+ if(!yes(r1.pergunta)&&rx.length<2){await talk(h,`${a.p.name} te deu parabéns: "${r1.fala}". Agradeça curto, do seu jeito.`,'{"fala":"..."}',{seus_dados:brief(h)},'Valeu!');logThread(`${a.p.name} deu parabéns para ${h.p.name}`,entry);return}
+ const r2=await talk(h,`${a.p.name} disse: "${r1.fala}". Explique de verdade o que você fez para dar certo, usando seus dados reais (estratégia, quanto vende se cair ou subir, quanto usa por compra, horário), e dê UMA dica desta lista: ${LISTA}.`,'{"fala":"...","dica":"item_da_lista"}',{seus_dados:brief(h)},'Fui com calma e segui o que aprendi.');
+ const dica=TIPOS[r2.dica]?r2.dica:'nenhuma';
+ const ouv=[a];if(rx[1])ouv.push(rx[1]);else if(Math.random()<.35){const x=pick(traders.filter(t=>t!==h&&t!==a));if(x)ouv.push(x)}
+ for(const l of ouv){const r3=await talk(l,`${h.p.name} explicou: "${r2.fala}"${dica!=='nenhuma'?` e deu a dica: ${TIPOS[dica]}`:''}. ${l===a?'Responda':'Você estava ouvindo e resolveu entrar na conversa; responda'} de forma natural (agradecer, comentar, duvidar...) e diga se vai testar a dica com os seus números.`,'{"fala":"...","vai_testar":true}',{seus_dados:dataOf(l),dados_de_quem_explicou:brief(h)},'Interessante, vou pensar.');
+  if(yes(r3.vai_testar))tryIdea(entry,l,dica,true)}
+ logThread(`${h.p.name} bateu a meta e explicou como fez`,entry)}
+async function onPerda(ev){
+ const h=ev.e,a=Math.random()<.3?boss:pick(traders.filter(x=>x!==h)),entry={ideas:[]};
+ const r1=await talk(a,`${h.p.name} ${ev.info.txt}. Reaja como colega de verdade: apoio, brincadeira leve ou conselho, olhando os dados. Se tiver uma sugestão, escolha UMA desta lista: ${LISTA}.`,'{"fala":"...","sugestao":"item_da_lista"}',{seus_dados:dataOf(a),colega:brief(h)},`Calma, ${h.p.name}, faz parte.`);
+ const sg=TIPOS[r1.sugestao]?r1.sugestao:'nenhuma';
+ const r2=await talk(h,`${a.p.name} disse: "${r1.fala}"${sg!=='nenhuma'?` e sugeriu: ${TIPOS[sg]}`:''}. Responda natural, com seus dados, e diga se aceita a sugestão.`,'{"fala":"...","aceita":true}',{seus_dados:brief(h)},'É, vou ficar de olho.');
+ if(sg!=='nenhuma'&&yes(r2.aceita))tryIdea(entry,h,sg,true);
+ logThread(`${a.p.name} falou com ${h.p.name} depois da perda`,entry)}
+async function onReprov(ev){
+ const h=ev.e,entry={ideas:[]};
+ const r1=await talk(h,`Sua estratégia ${ev.info.velha} foi reprovada pelo método (${ev.info.motivo})${ev.info.nova?` e agora você vai testar ${ev.info.nova}`:' e você parou'}. Comente com a sala em voz alta, natural.`,'{"fala":"..."}',{seus_dados:brief(h)},'Bom, vamos para a próxima.');
+ if(Math.random()<.55){const a=Math.random()<.3?boss:pick(traders.filter(x=>x!==h));await talk(a,`${h.p.name} disse: "${r1.fala}". Se quiser, responda como colega, natural.`,'{"fala":"..."}',{seus_dados:dataOf(a),colega:brief(h)},'Acontece.')}
+ logThread(`${h.p.name} comentou a estratégia reprovada`,entry)}
+async function onHora(ev){
+ const h=ev.e;await talk(h,`Você decidiu não operar agora (${ev.info.hora}h), porque seus dados mostram que esse horário costuma ser ruim para você. Comente com a sala, natural.`,'{"fala":"..."}',{seus_dados:brief(h)},'Esse horário não é bom para mim, vou esperar.');
+ logThread(`${h.p.name} parou por causa do horário`,{ideas:[]})}
 async function meeting(){
  const e=traders[CHS.rr++%traders.length],val=x=>x.bal+x.saved-STAKE,others=traders.filter(x=>x!==e);
- const pt=Math.random()<.3?boss:(val(e)<0?others.sort((a,b)=>val(b)-val(a))[0]:pick(others)),isB=pt===boss;
- const pdata=isB?{nome:'Bia',papel:'analista de mercado',maiores_altas_do_dia:TOP.slice(0,4).map(c=>`${c.s} ${c.ch>=0?'+':''}${c.ch.toFixed(1)}%`)}:brief(pt);
- const lista=Object.keys(TIPOS).join(', ');
- const r1=await llm(`Você é ${e.p.name}, trader de cripto (só compra à vista na Binance, conta de teste) num escritório com colegas. É uma conversa real de escritório. Fale em português do Brasil, informal, no máximo 22 palavras, citando números reais dos dados. Diga o que deu certo ou errado e proponha UMA ideia para melhorar, escolhida desta lista: ${lista}. Responda só em JSON: {"fala":"...","ideia":"item_da_lista"}`,
-  JSON.stringify({seus_dados:brief(e),falando_com:pdata,conversa_recente:CONV.slice(-4)}));
- const f1=clean(r1.fala)||'Hum, deixa eu olhar meus números de novo.',ideia=TIPOS[r1.ideia]?r1.ideia:'nenhuma';
- say(e,f1);CONV.push(`${e.p.name}: ${f1}`);
- const r2=await llm(`Você é ${pt.p.name}, ${isB?'analista de mercado da equipe':'trader de cripto colega'} num escritório. ${e.p.name} disse: "${f1}" e propôs: ${TIPOS[ideia]}. Responda como numa conversa real, em português do Brasil, informal, no máximo 22 palavras, usando os dados. Diga se concorda e por quê. Só JSON: {"fala":"...","concorda":true}`,
-  JSON.stringify({seus_dados:pdata,dados_do_colega:brief(e)}));
- await sleep(Math.max(0,f1.length*70-2500));
- const f2=clean(r2.fala)||'Pode ser, vamos ver.',ag=r2.concorda===true||r2.concorda==='true';
- say(pt,f2);CONV.push(`${pt.p.name}: ${f2}`);while(CONV.length>12)CONV.shift();
- const res=applyIdea(e,ideia,ag),rec={t:hm(),a:e.p.name,f1,b:pt.p.name,f2,ideia,ok:res.ok,why:res.why||'',res:null};if(e.pref&&res.ok)e.pref.rec=rec;
- IDEAS.unshift(rec);if(IDEAS.length>40)IDEAS.pop();
- lastEvt=`${hm()} Conversa ${e.p.name} e ${pt.p.name}: ${ideia==='nenhuma'?'trocaram ideias.':res.ok?'vão testar "'+TIPOS[ideia]+'".':'"'+TIPOS[ideia]+'" ficou para depois ('+res.why+').'}`;renderIdeas()}
+ const pt=Math.random()<.3?boss:(val(e)<0?others.sort((a,b)=>val(b)-val(a))[0]:pick(others)),entry={ideas:[]};
+ const r1=await talk(e,`Você está puxando conversa com ${pt.p.name}. Diga o que está dando certo ou errado para você e proponha UMA ideia para melhorar, desta lista: ${LISTA}.`,'{"fala":"...","ideia":"item_da_lista"}',{seus_dados:brief(e),falando_com:dataOf(pt)},'Hum, deixa eu olhar meus números de novo.');
+ const ideia=TIPOS[r1.ideia]?r1.ideia:'nenhuma';
+ const r2=await talk(pt,`${e.p.name} disse: "${r1.fala}"${ideia!=='nenhuma'?` e propôs: ${TIPOS[ideia]}`:''}. Responda natural, usando os dados, e diga se concorda.`,'{"fala":"...","concorda":true}',{seus_dados:dataOf(pt),dados_do_colega:brief(e)},'Pode ser, vamos ver.');
+ const it=tryIdea(entry,e,ideia,yes(r2.concorda));
+ if(Math.random()<.3){const x=pick(traders.filter(t=>t!==e&&t!==pt));if(x){const r3=await talk(x,`Você ouviu ${e.p.name} e ${pt.p.name} conversando ("${r1.fala}" / "${r2.fala}"). Entre na conversa só se tiver algo a acrescentar, natural. Diga se também vai testar a ideia.`,'{"fala":"...","vai_testar":false}',{seus_dados:brief(x)},'Também tô de olho nisso.');
+  if(it&&it.ok&&yes(r3.vai_testar))tryIdea(entry,x,ideia,true)}}
+ logThread(`${e.p.name} conversou com ${pt.p.name}`,entry)}
 function chatTick(){
- if(!CH.on||CHS.busy||paused||Date.now()<CHS.next)return;CHS.busy=true;if(!CHS.st)CHS.st='ligando';chatStatus();
- meeting().then(()=>{CHS.st='ok';CHS.err='';CHS.next=Date.now()+40000})
- .catch(err=>{CHS.st='erro';CHS.next=Date.now()+120000;
+ if(!CH.on||CHS.busy||paused||Date.now()<CHS.next)return;
+ const ev=EVQ.shift();if(!ev&&Date.now()<CHS.nextR)return;
+ CHS.busy=true;TH=[];if(!CHS.st)CHS.st='ligando';chatStatus();
+ const run=ev?{meta:onMeta,perda:onPerda,reprov:onReprov,hora:onHora}[ev.type](ev):meeting();
+ run.then(()=>{CHS.st='ok';CHS.err='';CHS.next=Date.now()+15000;if(!ev)CHS.nextR=Date.now()+60000})
+ .catch(err=>{CHS.st='erro';CHS.next=CHS.nextR=Date.now()+120000;EVQ.length=0;
   CHS.err=err&&err.http===404?`O modelo ${CH.model} não está instalado. No terminal: ollama pull ${CH.model}`:err&&err.http?`O Ollama recusou (erro ${err.http}). No Windows, rode setx OLLAMA_ORIGINS "*" e reinicie o Ollama.`:'Não consegui falar com o Ollama no seu computador. Veja se ele está aberto. Se estiver, rode setx OLLAMA_ORIGINS "*" e reinicie o Ollama.';
   if(!CHS.warned){CHS.warned=true;lastEvt=`${hm()} Conversa sem IA: ${CHS.err}`}})
- .finally(()=>{CHS.busy=false;chatStatus()})}
+ 
+ .finally(async()=>{while(sqBusy||SQ.length)await sleep(500);CHS.busy=false;chatStatus()})}
 function chatStatus(){const el=document.getElementById('chst');if(!el)return;
  el.textContent=!CH.on?'💬 desligada':CHS.st==='ok'?`💬 Ideias (${IDEAS.length})`:CHS.st==='erro'?'💬 sem IA':'💬 ligando…';el.className='lnk chst'+(CH.on&&CHS.st==='erro'?' fb':'');
  const o=document.getElementById('o-chatst');if(o)o.textContent=!CH.on?'Conversa desligada.':CHS.st==='erro'?CHS.err:CHS.st==='ok'?`Conversando com ${CH.model}.`:'Ligando a IA local…'}
 function renderIdeas(){chatStatus();const ls=document.getElementById('i-list');if(!ls||!ls.isConnected)return;
  ls.replaceChildren(...(IDEAS.length?IDEAS:[null]).map(r=>{const li=document.createElement('li');if(!r){li.textContent='Nenhuma conversa ainda.';return li}
-  const h=document.createElement('b');h.textContent=`${r.t} ${r.a} e ${r.b}`;const p1=document.createElement('div');p1.textContent=`${r.a}: ${r.f1}`;const p2=document.createElement('div');p2.textContent=`${r.b}: ${r.f2}`;
-  const s=document.createElement('small');s.textContent=r.ideia==='nenhuma'?'Sem ideia nova.':r.ok?`Ideia: ${TIPOS[r.ideia]} · aplicada${r.res==null?' · testando…':` · ${r.res>0?'deu certo':'não deu certo'} (${brl(r.res)})`}`:`Ideia: ${TIPOS[r.ideia]} · não aplicada (${r.why})`;s.className=r.ok?(r.res==null?'':r.res>0?'up':'dn'):'mut';
-  li.append(h,p1,p2,s);return li}))}
+  const h=document.createElement('b');h.textContent=`${r.t} ${r.title}`;li.append(h);
+  (r.lines||[]).forEach(t=>{const d=document.createElement('div');d.textContent=t;li.append(d)});
+  r.ideas.forEach(i=>{const s=document.createElement('small');s.textContent=i.ok?`${i.who} testa: ${TIPOS[i.ideia]}${i.res==null?' · testando…':` · ${i.res>0?'deu certo':'não deu certo'} (${brl(i.res)})`}`:`${i.who}: "${TIPOS[i.ideia]}" não aplicada (${i.why})`;s.className=i.ok?(i.res==null?'':i.res>0?'up':'dn'):'mut';li.append(s)});
+  return li}))}
 // metas e prêmios
 const GOALS=[{k:'g1',txt:'primeira operação com lucro',it:'cafe',nm:'um café',ok:e=>e.w>=1},{k:'g2',txt:'+1% no total',it:'planta',nm:'uma plantinha',ok:e=>e.bal+e.saved-STAKE>=STAKE*.01},{k:'g3',txt:'estratégia aprovada',it:'medalha',nm:'uma medalha',ok:e=>e.q.phase==='aprovada'},{k:'g4',txt:'+3% no total',it:'trofeu',nm:'um troféu',ok:e=>e.bal+e.saved-STAKE>=STAKE*.03}];
 function goals(e){GOALS.forEach(g=>{if(e.gd[g.k]||!g.ok(e))return;e.gd[g.k]=1;e.items.push(g.it);
  const c=document.createElement('div');c.className='pnl up';c.textContent='🎉 Meta!';c.style.left=e.d.x/W*100+'%';c.style.top=(e.d.y-28)/H*100+'%';ov.appendChild(c);setTimeout(()=>c.remove(),1600);
- say(e,`Bati a meta: ${g.txt}! Ganhei ${g.nm} pra mesa.`,6000);lastEvt=`${hm()} ${e.p.name} bateu a meta "${g.txt}" e ganhou ${g.nm}.`;flash(e.pan)})}
+ say(e,`Bati a meta: ${g.txt}! Ganhei ${g.nm} pra mesa.`,6000);evt('meta',e,{meta:g.txt,premio:g.nm});lastEvt=`${hm()} ${e.p.name} bateu a meta "${g.txt}" e ganhou ${g.nm}.`;flash(e.pan)})}
 function prize(k,bx,by){switch(k){
  case 'cafe':P(bx,by-4,4,4,'#f4f4f4');P(bx+4,by-3,1,2,'#f4f4f4');P(bx+1,by-4,2,1,'#6b3e22');break;
  case 'planta':P(bx,by-2,5,2,'#b5562f');P(bx+1,by-5,3,3,'#4f9a4f');P(bx+2,by-6,1,1,'#7fd07f');break;
