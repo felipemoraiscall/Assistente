@@ -376,7 +376,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='28.1';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='28.2';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -544,7 +544,7 @@ function stepTrader(e,dt){
  if(e.pos){if(e.pos.pending||e.pos.closing||!e.pos.entry)return;if(e.pos.demo&&!DM.on){e.why='esperando a conta Demo para vender '+e.pos.sym;return}const m=M[e.pos.sym],r=m.price/e.pos.entry-1;
   const cz=m.candles,fall=CFG.agr&&r<0&&cz.length>2&&cz[cz.length-1].c<cz[cz.length-1].o&&cz[cz.length-2].c<cz[cz.length-2].o&&T-e.pos.t0>4;if(fall)e.pos.fall=1;
   if(fall||T-e.pos.t0>=e.pos.hold||r>=ARMS.take[e.pos.ti]/100||r<=-ARMS.stop[e.pos.si]/100){if(DM.on&&e.pos.demo)demoSell(e,r);else close(e,r)}return}
- if(waiting||paused||dayStop||e.stopped)return;if(e.state!=='sit'){e.why='de pé, conversando';return}
+ if(waiting||paused||dayStop||e.stopped)return;if((e.cool||0)>Date.now()){e.why=`esfriando a cabeça depois de 3 perdas seguidas (volta ${new Date(e.cool).toTimeString().slice(0,5)})`;return}if(e.state!=='sit'){e.why='de pé, conversando';return}
  e.wait-=dt;if(e.wait>0)return;
  let sym=e.coins[e.k++%e.coins.length];if(mom(sym)<-.002){const best=[...e.coins].filter(b=>M[b]&&M[b].candles.length).sort((a,b)=>mom(b)-mom(a))[0];if(best&&mom(best)>0)sym=best;else{e.why=`evitando queda (${sym} ${fmt(mom(sym)*100,2)}%)`;e.wait=CFG.agr?1:3;return}}
  const m=M[sym];if(!m||!m.candles.length){e.why='sem preço de '+sym;e.wait=2;return}
@@ -552,12 +552,14 @@ function stepTrader(e,dt){
  maybeTest(e);
  const cs=m.candles,lc=cs[cs.length-1],pc=cs[cs.length-2],vol=volOf(sym),need=2*2*FEE/2,weak=CFG.agr&&lc&&pc&&lc.c>lc.o&&lc.c>pc.c&&vol>=need;
  if(CFG.agr&&vol<need){e.why=`${sym} mexe pouco (${fmt(vol*100,2)}%/min; precisa de ${fmt(need*100,1)}% para vencer a taxa)`;e.wait=.7;return}
+ {const bl=(e.blk||{})[sym];if(bl>Date.now()){e.why=`não entra mais em ${sym} até ${new Date(bl).toTimeString().slice(0,5)} (perdeu 2 vezes nela)`;e.wait=1;return}
+  const c15=cs[Math.max(0,cs.length-16)],up15=c15?(lc.c/c15.o-1)*100:0;if(up15>3||(m.ch||0)>25){e.why=`${sym} já disparou (${up15>3?'+'+fmt(up15,1)+'% em 15 min':'+'+fmt(m.ch,0)+'% no dia'}): não vai correr atrás`;e.wait=1;return}}
  if(signal(e.s.n,m)||weak){const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=recAmt(e,zi),f=amt*FEE,hold=CFG.agr?120+Math.random()*240:e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35;
-  if(DM.on){e.rkNext=CFG.rec?Math.min(3,e.rs||0):0;demoBuy(e,sym,m,si,ti,zi,amt,hold);e.wait=3;return}
-  e.pos={sym,entry:m.price,t0:T,amt,f,si,ti,zi,hold,rk:CFG.rec?Math.min(3,e.rs||0):0};e.fees+=f;e.act=`Comprou ${sym}`}
+  if(DM.on){e.rkNext=CFG.rec?Math.min(1,e.rs||0):0;demoBuy(e,sym,m,si,ti,zi,amt,hold);e.wait=3;return}
+  e.pos={sym,entry:m.price,t0:T,amt,f,si,ti,zi,hold,rk:CFG.rec?Math.min(1,e.rs||0):0};e.fees+=f;e.act=`Comprou ${sym}`}
  else{e.why=`esperando sinal (${e.s.n}) · olhou ${sym}`;e.wait=CFG.agr?.7:3+Math.random()*2}}
-function recAmt(e,zi){const base=e.bal*(CFG.agr?.95:ARMS.size[zi]);const k=CFG.rec?Math.min(3,e.rs||0):0;if(!k)return base;
- const free=traders.reduce((s,x)=>s+x.bal-(x!==e&&x.pos?x.pos.amt:0),0),cap=Math.min(free*.98,CFG.lim*.98);return Math.max(base,Math.min(base*Math.pow(2,k),cap))}
+function recAmt(e,zi){const ph=e.q&&e.q.phase,full=CFG.agr?.5:ARMS.size[zi],fr=ph==='aprovada'?full:ph==='validação'?Math.min(full,.25):Math.min(full,.1),base=Math.max(e.bal*fr,Math.min(e.bal*.95,35));const k=CFG.rec?Math.min(1,e.rs||0):0;if(!k)return base;
+ return Math.max(base,Math.min(base*2,e.bal*.95))}
 function close(e,r,vx){
  const p=e.pos,f2=vx?vx.fee2:p.amt*(1+r)*FEE,v=vx?vx.v:p.amt*r-p.f-f2;e.fees+=f2;
  TL.unshift({t:hm(),who:e.p.name,sym:p.sym,v,fee:p.f+f2,demo:!!vx});if(TL.length>30)TL.pop();SYMR[p.sym]=(SYMR[p.sym]||0)+v;e.pos=null;e.wait=CFG.agr?.5:2+Math.random()*3;
@@ -568,7 +570,16 @@ function close(e,r,vx){
  {const L=e.L,ret=v/p.amt*100;L.stop.s[p.si]+=ret;L.stop.n[p.si]++;L.take.s[p.ti]+=ret;L.take.n[p.ti]++;L.size.s[p.zi]+=v;L.size.n[p.zi]++;L.tot++;}
  if(!e.stopped&&e.bal<=STAKE*(1-PROT_T)){e.stopped=true;lastEvt=`${hm()} Proteção: ${e.p.name} parou depois de perder 20% do que recebeu.`;e.plate.textContent='Parado';flash(e.pan)}
  const tot=traders.reduce((a,x)=>a+x.bal,0);if(!dayStop&&tot<=traders.length*STAKE*(1-PROT_D)){dayStop=true;lastEvt=`${hm()} Proteção: a mesa perdeu 15% do total e parou por hoje.`;flash(rp)}
+ {e.lz=e.lz||{};e.blk=e.blk||{};if(v<0){e.lz[p.sym]=(e.lz[p.sym]||0)+1;if(e.lz[p.sym]>=2){e.blk[p.sym]=Date.now()+30*60000;e.lz[p.sym]=0;lastEvt=`${hm()} ${e.p.name} perdeu 2 vezes em ${p.sym} e não volta nela por 30 min.`}}else e.lz[p.sym]=0}
+ if(v<0&&e.hist.length>=3&&e.hist.slice(-3).every(x=>x<0)&&e.n-(e.coolN||-9)>=3){e.cool=Date.now()+10*60000;e.coolN=e.n;lastEvt=`${hm()} ${e.p.name} perdeu 3 seguidas e vai ficar 10 min sem comprar.`}
+ freio();
  if(!e.stopped)evalStrat(e,v)}
+const deskRes=()=>traders.reduce((s,x)=>s+x.bal+x.saved-STAKE,0);let FREIO_AT=0;
+function freio(){const r=deskRes(),lim=traders.length*STAKE*.05;if(r>-lim||r>FREIO_AT-lim)return;FREIO_AT=r;const fz=[];
+ if(CFG.agr){$('b-agr').click();fz.push('modo calmo')}if(CFG.rec){$('b-rec').click();fz.push('sem dobrar depois de perda')}
+ lastEvt=`${hm()} Freio: a mesa está em ${brl(r)} (passou de 5% de perda).${fz.length?' Ligado: '+fz.join(' e ')+'.':''}`;flash(rp);
+ const f=`Chefe, a mesa está em ${brl(r)}. Isso é perda de verdade.${fz.length?' Puxei o freio: '+fz.join(' e ')+'.':''} Se perder 15% a mesa para sozinha.`;
+ if(typeof SQ!=='undefined'){SQ.unshift({ent:boss,txt:f,ms:Math.max(4000,f.length*75),res:()=>{}});sqRun()}}
 function evalStrat(e,v){const q=e.q;q.n++;q.net+=v;if(v>0)q.w++;q.peak=Math.max(q.peak,q.net);q.dd=Math.max(q.dd,q.peak-q.net);
  if(q.dd>STAKE*DD)return reject(e,`caiu mais de ${DD*100}% do valor dele`);
  if(q.phase==='teste'){if(q.n>=MIN){if(q.net>0){q.phase='validação';lastEvt=`${hm()} ${e.p.name}: ${e.s.n} passou no teste (${brl(q.net)}). Agora valida em ${MIN} operações novas.`;flash(e.pan)}else reject(e,`fechou ${MIN} operações no negativo (${brl(q.net)})`)}}
@@ -939,7 +950,7 @@ async function autoKey(){if(!LOCAL||!API_K||!API_S)return;try{const {r,j,base}=a
 let KEYERR='';
 setTimeout(autoKey,800);
 bPause.addEventListener('click',()=>{if(waiting){startRun('Treino sem chave');return}paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
-document.getElementById('b-reset').addEventListener('click',()=>{try{localStorage.removeItem('mesa-state')}catch(x){}if(typeof EQ!=='undefined'){EQ.length=0;TL.length=0;for(const k in SYMR)delete SYMR[k]}REC.n=0;REC.v=0;traders.forEach(x=>x.rs=0);STAKE=deskCap()/traders.length;dayStop=false;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
+document.getElementById('b-reset').addEventListener('click',()=>{try{localStorage.removeItem('mesa-state')}catch(x){}if(typeof EQ!=='undefined'){EQ.length=0;TL.length=0;for(const k in SYMR)delete SYMR[k]}REC.n=0;REC.v=0;traders.forEach(x=>x.rs=0);STAKE=deskCap()/traders.length;dayStop=false;FREIO_AT=0;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
  approved=0;rejected=0;traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=plateTx(e)});
  lastEvt=`${hm()} Mesa recomeçada: ${rs(STAKE*traders.length)} liberados, ${rs(STAKE)} por trader.`;renderPanels()});
 function li(k,v,cls){const l=document.createElement('li');l.append(el('span',k),el('b',v,cls));return l}
@@ -951,7 +962,7 @@ function drawMini(cv2,m,pos){
  cs.forEach((c,i)=>{const x=i*cw+cw/2,up=c.c>=c.o;g.fillStyle=up?'#4fd17f':'#ff6a5c';g.fillRect(Math.round(x)-.5,y(c.h),1,Math.max(1,y(c.l)-y(c.h)));const t=Math.min(y(c.o),y(c.c));g.fillRect(Math.round(x-cw*.35),t,Math.max(1,Math.round(cw*.7)),Math.max(1,Math.abs(y(c.o)-y(c.c))))});
  if(pos){g.strokeStyle='#e8c547';g.setLineDash([3,2]);g.beginPath();g.moveTo(0,y(pos.entry));g.lineTo(w,y(pos.entry));g.stroke();g.setLineDash([])}}
 function renderPanels(){
- UI.forEach(u=>{const e=u.e,res=e.bal+e.saved-STAKE;{const f=typeof bestFriend==='function'?bestFriend(e):null;e.bfEl.textContent=f?'❤ '+f.p.name:'';e.bfEl.title=f?`Mais próximo: ${f.p.name} (${Math.round(aff(e,f))}/100)`:''}u.sav.textContent='+'+fmt(e.saved,2);u.rec.textContent=fmt(STAKE,0);u.st.textContent=(CFG.rec&&e.rs&&!e.stopped&&!waiting?`🔥${Math.pow(2,Math.min(3,e.rs))}x · `:'')+(e.stopped?'⏸ Parado':waiting?'⏳ Aguardando chave':paused||dayStop?'⏸ Pausado':e.pos?(e.pos.entry?'● comprado em '+e.pos.sym+(e.pos.rk?` (${Math.pow(2,e.pos.rk)}x, ${rs(e.pos.amt)})`:''):'comprando '+e.pos.sym+'…'):(e.why||'olhando o mercado'));u.st.title=u.st.textContent+' · '+(res>=0?'ganhando ':'perdendo ')+brl(res);if(LOWV&&!LOWW){LOWW=1;lastEvt=`${hm()} Valor liberado baixo demais para a Binance: cada compra precisa de pelo menos ≈${rs(LOWV)}. Aumente o Liberado para pelo menos ${rs(Math.ceil(LOWV*traders.length/0.9/10)*10)}.`}u.st.className=e.stopped||waiting||paused||dayStop?'pz':res>=0?'up':'dn';
+ UI.forEach(u=>{const e=u.e,res=e.bal+e.saved-STAKE;{const f=typeof bestFriend==='function'?bestFriend(e):null;e.bfEl.textContent=f?'❤ '+f.p.name:'';e.bfEl.title=f?`Mais próximo: ${f.p.name} (${Math.round(aff(e,f))}/100)`:''}u.sav.textContent='+'+fmt(e.saved,2);u.rec.textContent=fmt(STAKE,0);u.st.textContent=(CFG.rec&&e.rs&&!e.stopped&&!waiting?`🔥2x · `:'')+(e.stopped?'⏸ Parado':waiting?'⏳ Aguardando chave':paused||dayStop?'⏸ Pausado':e.pos?(e.pos.entry?'● comprado em '+e.pos.sym+(e.pos.rk?` (${Math.pow(2,e.pos.rk)}x, ${rs(e.pos.amt)})`:''):'comprando '+e.pos.sym+'…'):(e.why||'olhando o mercado'));u.st.title=u.st.textContent+' · '+(res>=0?'ganhando ':'perdendo ')+brl(res);if(LOWV&&!LOWW){LOWW=1;lastEvt=`${hm()} Valor liberado baixo demais para a Binance: cada compra precisa de pelo menos ≈${rs(LOWV)}. Aumente o Liberado para pelo menos ${rs(Math.ceil(LOWV*traders.length/0.9/10)*10)}.`}u.st.className=e.stopped||waiting||paused||dayStop?'pz':res>=0?'up':'dn';
   const q=e.q,ph=e.stopped?'parado':q.phase==='teste'?`teste ${q.n}/${MIN}`:q.phase==='validação'?`validação ${q.vn}/${MIN}`:'aprovada ✓';
   u.who.textContent=`${e.s.n} · ${ph} · ${q.n?Math.round(q.w/q.n*100):0}% · ${brl(q.net)}`;u.who.title='estratégia · fase · acerto · resultado líquido';u.who.className='who '+(q.phase==='aprovada'?'ok':'');u.bal.textContent=fmt(e.bal,2);u.bal.className=res>=0?'up':'dn';
   u.gain.textContent='+'+fmt(e.gain,2);u.loss.textContent='−'+fmt(e.loss,2);u.fee.textContent='−'+fmt(e.fees,2);
@@ -1114,8 +1125,8 @@ function renderOps(){
 function agrBtn(){const b=$('b-agr');b.textContent=CFG.agr?'⚡ Agressivo':'🐢 Calmo';b.title=CFG.agr?'Agressivo: quase todo o valor em cada compra, sinais mais fracos valem, giro rápido, teste de 10+10 operações. Clique para o modo calmo.':'Calmo: compras menores, só sinais fortes, evita horários ruins, teste de 20+20. Clique para o agressivo.'}
 $('b-agr').addEventListener('click',()=>{CFG.agr=!CFG.agr;saveCfg();MIN=CFG.agr?10:20;DD=CFG.agr?.08:.03;agrBtn();CHS.nextR=Date.now()+(CFG.agr?180000:60000);lastEvt=`${hm()} Modo ${CFG.agr?'agressivo: os traders operam bem mais e com quase todo o valor':'calmo: menos operações e compras menores'}.`;renderPanels()});
 agrBtn();
-function recBtn(){const b=$('b-rec');b.textContent=CFG.rec?'🔥 Recuperar':'🔥 desl.';b.style.opacity=CFG.rec?1:.5;b.title=CFG.rec?'Depois de uma perda a próxima compra dobra (até 3 vezes: 2x, 4x, 8x), sem passar do valor liberado. Volta ao normal depois de um ganho. Clique para desligar.':'Recuperar perdas desligado. Clique para ligar.'}
-$('b-rec').addEventListener('click',()=>{CFG.rec=!CFG.rec;saveCfg();recBtn();lastEvt=`${hm()} Recuperar perdas ${CFG.rec?'ligado: depois de perder, a próxima compra dobra (até 8x, sem passar do liberado)':'desligado'}.`;renderPanels()});
+function recBtn(){const b=$('b-rec');b.textContent=CFG.rec?'🔥 Recuperar':'🔥 desl.';b.style.opacity=CFG.rec?1:.5;b.title=CFG.rec?'Depois de uma perda a próxima compra dobra uma vez (2x), só com o dinheiro do próprio trader. Volta ao normal depois.':'Recuperar perdas desligado. Clique para ligar.'}
+$('b-rec').addEventListener('click',()=>{CFG.rec=!CFG.rec;saveCfg();recBtn();lastEvt=`${hm()} Recuperar perdas ${CFG.rec?'ligado: depois de perder, a próxima compra dobra uma vez (2x), só com o dinheiro do próprio trader':'desligado'}.`;renderPanels()});
 recBtn();
 // ---------- saque por Pix: só abre a Binance; o app não saca ----------
 $('b-pix').addEventListener('click',()=>{try{$('x-pix').value=localStorage.getItem('mesa-pix')||''}catch(e){}$('x-out').textContent='';
@@ -1143,7 +1154,7 @@ function numIn(t){const m=t.match(/(\d+(?:[.,]\d+)?)/);if(m)return parseFloat(m[
 function targetsOf(t){const who=traders.filter(x=>new RegExp('\\b'+nrm(x.p.name)+'\\b').test(t)||(x.p.name==='Kaio'&&/\bcaio\b/.test(t))||(x.p.name==='Tales'&&/\bthales\b/.test(t)));return who.length?who:traders}
 function doCmd(txt){const t=nrm(txt),done=[],n=numIn(t);
  if(/\b(metas?|objetivos?|alvo)\b/.test(t)&&n!=null&&n>0&&n<=100){const ts=targetsOf(t);ts.forEach(e=>{if(!e.goal)setGoal(e,0);e.goal.pct=n;e.goal.by='Felipe';e.goal.t=Date.now()});if(ts.length===traders.length){CFG.meta=n;saveCfg()}done.push(`meta de ${ts.length===traders.length?'todos':ts.map(x=>x.p.name).join(' e ')} agora é +${fmt(n,1)}%`)}
- else if(/\b(liberad|limite|libera)\w*/.test(t)&&n!=null&&n>=10){CFG.lim=n;saveCfg();$('f-lim').value=n;STAKE=deskCap()/traders.length;traders.forEach(e=>{e.bal=STAKE;e.saved=0;e.stopped=false;if(e.goal){e.goal.base=resOf(e);e.goal.n0=e.n}});dayStop=false;done.push(`liberado agora é ${rs(n)} (${rs(STAKE)} para cada trader)`)}
+ else if(/\b(liberad|limite|libera)\w*/.test(t)&&n!=null&&n>=10){CFG.lim=n;saveCfg();$('f-lim').value=n;STAKE=deskCap()/traders.length;traders.forEach(e=>{e.bal=STAKE;e.saved=0;e.stopped=false;if(e.goal){e.goal.base=resOf(e);e.goal.n0=e.n}});dayStop=false;FREIO_AT=0;done.push(`liberado agora é ${rs(n)} (${rs(STAKE)} para cada trader)`)}
  if(/\b(calm|devagar|conservador|menos agressiv)/.test(t)&&CFG.agr){$('b-agr').click();done.push('modo calmo ligado')}
  else if(/\b(agressiv|age|agir|aja|invist|investe|investir|opera mais|operem|bora|vamos operar|faz(er)? alguma coisa|acelera)/.test(t)){if(!CFG.agr){$('b-agr').click();done.push('modo agressivo ligado')}if(waiting){startRun('Ordem do Felipe');done.push('a equipe começou a operar')}if(paused){$('b-pause').click();done.push('mesa liberada de novo')}if(dayStop){dayStop=false;done.push('trava do dia liberada')}
   traders.forEach(e=>{e.wait=0});done.push('todo mundo procurando entrada agora')}
@@ -1159,8 +1170,8 @@ async function answerFelipe(txt){const e=whoOf(txt);micUI(`${e.p.name} está pen
  else if(looksCmd(txt))f='Chefe, não entendi o que mudar. Fala assim: "meta 50%", "liberado 200 reais", "modo agressivo", "pausa" ou "continua".';
  if(!f)
  if(CH.on&&CHS.st==='ok'){try{const d=e===boss?{...dataOf(boss),mesa:traders.map(x=>({nome:x.p.name,resultado_reais:+(x.bal+x.saved-STAKE).toFixed(2),operacoes:x.n,acerto_pct:x.n?Math.round(x.w/x.n*100):0,estrategia:x.s.n,fase:x.q.phase})),conta:DM.on?'Demo da Binance (ordens reais de teste)':'simulação'}:{...brief(e),operacoes_hoje:e.n,acertos:e.w,taxas_pagas_reais:+e.fees.toFixed(2),conta:DM.on?'Demo da Binance':'simulação'};
-   const r=await llm(`Você é ${e.p.name}, ${e===boss?'analista de mercado':'trader'} de personalidade ${(PERS[e.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto. O Felipe, seu chefe, acabou de falar com você em voz alta. Você NÃO consegue mudar configurações: nunca diga que fez, mudou ou vai mudar algo. Responda direto a ele, em português do Brasil despojado, com os números reais dos dados (nunca invente número). Se ele pedir relatório, dê um resumo claro em até 3 frases curtas. No máximo 55 palavras. Responda só em JSON: {"fala":"..."}`,JSON.stringify({o_felipe_disse:txt,seus_dados:d,conversa_recente:CONV.slice(-4)}),260);
-   f=clean(r.fala,340)}catch(x){}}
+   const r=await llm(`Você é ${e.p.name}, ${e===boss?'analista de mercado':'trader'} de personalidade ${(PERS[e.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto. O Felipe, seu chefe, acabou de falar com você em voz alta. Você NÃO consegue mudar configurações: nunca diga que fez, mudou ou vai mudar algo. Seja honesto sobre dinheiro: se a mesa ou você estiver no negativo, diga o valor da perda e nunca diga que está tranquilo, de boa ou normal. Responda direto a ele, em português do Brasil despojado, com os números reais dos dados (nunca invente número). Se ele pedir relatório, dê um resumo claro em até 3 frases curtas. No máximo 55 palavras. Responda só em JSON: {"fala":"..."}`,JSON.stringify({o_felipe_disse:txt,seus_dados:d,conversa_recente:CONV.slice(-4)}),260);
+   f=clean(r.fala,340);const dr=deskRes();if(f&&dr<0&&/\b(tranquil|de boa|suave|relaxa|sem problema|normal|massa|tudo certo|ta bem|tudo bem|nada demais)/.test(nrm(f)))f=`Não tá tranquilo não, chefe. A mesa está em ${brl(dr)}${(e!==boss)?`, e eu estou em ${brl(e.bal+e.saved-STAKE)}`:''}. Estamos perdendo dinheiro de verdade.`}catch(x){}}
  if(!f||f.length<3)f=dayTxt(e);
  micUI(null);SPK[e.p.name]=(SPK[e.p.name]||0)+1;SPT[e.p.name]=Date.now();CONV.push(`${e.p.name}: ${f}`);
  SQ.unshift({ent:e,txt:f,ms:Math.max(4000,f.length*75),res:()=>{}});sqRun()}
