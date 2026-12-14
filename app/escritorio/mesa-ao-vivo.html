@@ -90,6 +90,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .pan.wide{flex-direction:row;gap:calc(var(--u) * 4)}.pan.wide .lc{flex:0 0 36%;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * 1.4)}.pan.wide .lc .last{margin-top:auto}.pan.wide .charts{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;min-width:0}
 .pan.wide .ph em{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:6px}
 .ogrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:calc(var(--u) * 4)}.ocol{display:flex;flex-direction:column;gap:1px;min-height:0;overflow:hidden}.oh{font:700 .85em 'Nunito Sans',sans-serif;color:var(--c);margin-top:2px}.ops .osum{color:var(--mut)}
+.agr{font-size:.75em;margin-left:4px;color:#f0b90b;pointer-events:auto}
 </style>
 </head>
 <body>
@@ -367,7 +368,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='22';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='23';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -385,6 +386,7 @@ function choose(L,k){const a=L[k],un=a.n.map((n,i)=>n?-1:i).filter(i=>i>=0);if(u
 function bestI(L,k){const a=L[k];let b=-1,bv=-1e9;a.n.forEach((n,i)=>{if(n){const m=a.s[i]/n;if(m>bv){bv=m;b=i}}});return b}
 const pctS=v=>fmt(v,v<1?1:1).replace(',0','')+'%';
 let CFG={...DEF};try{const sv=JSON.parse(localStorage.getItem('mesa-cfg')||'null');if(sv){CFG={...DEF,...sv};if(sv.cap&&!sv.lim)CFG.lim=sv.cap*traders.length;delete CFG.cap}}catch(e){}
+if(CFG.agr===undefined)CFG.agr=true;
 let STAKE=CFG.lim/traders.length,paused=false,waiting=true,dayStop=false;
 function saveCfg(){try{localStorage.setItem('mesa-cfg',JSON.stringify(CFG))}catch(e){}}
 // --- simulado ---
@@ -526,7 +528,7 @@ function engStatus(){const el=document.getElementById('engst');if(!el)return;
  else if(ENG.ok){el.textContent='Placa: '+ENG.name;el.className='eng ok';el.title='Desenho e cálculo dos traders na placa de vídeo: '+ENG.name}
  else if(ENG.fb){el.textContent='⚠ Processador';el.className='eng fb';el.title='Seu navegador ou placa não aceitou o cálculo na placa de vídeo. Os traders continuam no processador.'}
  else{el.textContent='Ligando placa…';el.className='eng'}}
-const MIN=20,DD=.03;const newQ=()=>({n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0});
+let MIN=CFG.agr?10:20,DD=CFG.agr?.08:.03;const newQ=()=>({n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0});
 traders.forEach((e,i)=>{e.lh=newHH().h;e.ld=newHH().d;e.q=newQ();e.rec={};e.L=newLearn();e.coins=[...e.p.coins];e.cp={};e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.tried=new Set();e.wait=1+i;e.k=i;e.pos=null;e.stopped=false;e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.last=null});
 let swaps=0,passes=0,approved=0,rejected=0,lastEvt='Nada ainda. A Bia está olhando o mercado.';
 function stepTrader(e,dt){
@@ -535,15 +537,16 @@ function stepTrader(e,dt){
  if(waiting||paused||dayStop||e.stopped)return;if(e.state!=='sit'){e.why='de pé, conversando';return}
  e.wait-=dt;if(e.wait>0)return;
  const sym=e.coins[e.k++%e.coins.length],m=M[sym];if(!m||!m.candles.length){e.why='sem preço de '+sym;e.wait=2;return}
- {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<(adoptedHour(e)?-.3:-.6))||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid){e.why='evitando este horário (costuma dar prejuízo)';e.wait=20;return}}
+ {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<(adoptedHour(e)?-.3:-.6))||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid&&!CFG.agr){e.why='evitando este horário (costuma dar prejuízo)';e.wait=20;return}}
  maybeTest(e);
- if(signal(e.s.n,m)){const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=e.bal*ARMS.size[zi],f=amt*FEE,hold=e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35;
+ const cs=m.candles,lc=cs[cs.length-1],pc=cs[cs.length-2],weak=CFG.agr&&lc&&pc&&lc.c>lc.o&&lc.c>pc.c;
+ if(signal(e.s.n,m)||weak){const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=e.bal*(CFG.agr?Math.max(.85,ARMS.size[zi]):ARMS.size[zi]),f=amt*FEE,hold=CFG.agr?10+Math.random()*15:e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35;
   if(DM.on){demoBuy(e,sym,m,si,ti,zi,amt,hold);e.wait=3;return}
   e.pos={sym,entry:m.price,t0:T,amt,f,si,ti,zi,hold};e.fees+=f;e.act=`Comprou ${sym}`}
- else{e.why=`esperando sinal (${e.s.n}) · olhou ${sym}`;e.wait=3+Math.random()*2}}
+ else{e.why=`esperando sinal (${e.s.n}) · olhou ${sym}`;e.wait=CFG.agr?.7:3+Math.random()*2}}
 function close(e,r,vx){
  const p=e.pos,f2=vx?vx.fee2:p.amt*(1+r)*FEE,v=vx?vx.v:p.amt*r-p.f-f2;e.fees+=f2;
- TL.unshift({t:hm(),who:e.p.name,sym:p.sym,v,fee:p.f+f2,demo:!!vx});if(TL.length>30)TL.pop();SYMR[p.sym]=(SYMR[p.sym]||0)+v;e.pos=null;e.wait=2+Math.random()*3;
+ TL.unshift({t:hm(),who:e.p.name,sym:p.sym,v,fee:p.f+f2,demo:!!vx});if(TL.length>30)TL.pop();SYMR[p.sym]=(SYMR[p.sym]||0)+v;e.pos=null;e.wait=CFG.agr?.5:2+Math.random()*3;
  const s=e.s;e.bal+=v;if(e.bal>STAKE){e.saved+=e.bal-STAKE;e.bal=STAKE}e.sp+=v;e.n++;if(v>0){e.w++;e.gain+=v}else e.loss-=v;s.pnl+=v;s.tr++;if(v>0)s.w++;
  (e.cp[p.sym]=e.cp[p.sym]||{p:0,n:0});e.cp[p.sym].p+=v;e.cp[p.sym].n++;e.last={v,sym:p.sym};
  e.hist.push(v);if(e.hist.length>18)e.hist.shift();floatPnl(e,v,p.sym);ideaTrack(e,v);goals(e);if(v<=-STAKE*.01)evt('perda',e,{txt:`acabou de perder ${brl(v)} numa operação de ${p.sym}`});else if(e.hist.length>=3&&e.hist.slice(-3).every(x=>x<0))evt('perda',e,{txt:`perdeu as últimas 3 operações (${e.hist.slice(-3).map(x=>brl(x)).join(', ')})`});
@@ -605,7 +608,7 @@ const CW=Math.floor((SW-12)/2),s2=slot(2,2),rp=box(s2.sx+7+CW,s2.sy+13,SW-12-CW,
 rp.innerHTML='<div class="ph"><span>Relatório geral</span><button type="button" id="chst" class="lnk chst"></button></div><div class="who">Liberado: <b id="ent"></b></div><div class="big"></div><div class="res"></div><ol></ol><div class="soc"></div>';
 const bBig=rp.querySelector('.big'),bRes=rp.querySelector('.res'),bList=rp.querySelector('ol'),bLast=rp.querySelector('.soc');
 const s3=slot(2,2),cp=box(s3.sx+4,s3.sy+13,CW,115,'#e8794f','ctl');
-cp.innerHTML=`<div class="ph"><span>Meu painel</span><small id="engst" class="eng"></small></div>
+cp.innerHTML=`<div class="ph"><span>Meu painel <button id="b-agr" type="button" class="lnk agr"></button></span><small id="engst" class="eng"></small></div>
 <div class="acc"><button type="button" class="sel" aria-pressed="true" id="b-acc">Simulada</button><button type="button" disabled title="Bloqueada por segurança até configurarmos juntos">Real (em breve)</button></div>
 <div class="flds"><label title="Só esse valor é usado pelos bots. O lucro acima dele fica guardado e eles não mexem.">Liberado p/ bots<span>R$<input id="f-lim" type="number" min="60" step="50"></span></label></div>
 <div class="lrn"><b title="Vende se cair · vende se subir · quanto usa por compra">O que aprenderam <small>(cai · sobe · compra)</small></b><div id="lrn"></div></div>
@@ -824,7 +827,7 @@ function chatTick(){
  CHS.busy=true;TH=[];chatStatus();
  const tk=ev&&(ev.type==='visita'||ev.type==='copa')?[ev.e,ev.info.pt]:[];tk.forEach(x=>x.talking=true);
  const run=!ev&&biaDue?biaTalk():ev?{meta:onMeta,perda:onPerda,reprov:onReprov,hora:onHora,visita:v=>meeting(v.e,v.info.pt),copa:v=>meeting(v.e,v.info.pt)}[ev.type](ev):meeting();
- run.then(()=>{CHS.next=Date.now()+15000;if(!ev){CHS.lastNews=TL.length+passes;CHS.lastNT=Date.now()}if(!ev&&!biaDue)CHS.nextR=Date.now()+60000})
+ run.then(()=>{CHS.next=Date.now()+15000;if(!ev){CHS.lastNews=TL.length+passes;CHS.lastNT=Date.now();if(CFG.agr)CHS.nextR=Date.now()+180000}if(!ev&&!biaDue)CHS.nextR=Date.now()+(CFG.agr?180000:60000)})
  .catch(err=>{if(err&&err.quiet){CHS.next=Date.now()+30000;if(TH&&TH.length)logThread('Conversa curta',{ideas:[]});TH=null;return}setErr(err);CHS.next=Date.now()+120000;EVQ.length=0})
  .finally(async()=>{while(sqBusy||SQ.length)await sleep(500);tk.forEach(x=>x.talking=false);CHS.busy=false;chatStatus()})}
 function chatStatus(){const ia=document.getElementById('iast');if(ia){ia.textContent=!CH.on?'IA: desligada':CHS.st==='ok'?`IA: conectada (${CH.model})`:CHS.st==='erro'?'IA: '+CHS.short:CHS.st==='carregando'?'IA: carregando o modelo…':'IA: testando…';ia.className=CH.on&&CHS.st==='ok'?'ok':CH.on&&CHS.st==='erro'?'fb':'';ia.title=CHS.err||''}
@@ -1088,6 +1091,10 @@ function renderOps(){
  {const c=oC,d=devicePixelRatio||1,w2=c.clientWidth,h2=c.clientHeight;if(!w2||!h2)return;if(c.width!==Math.round(w2*d)){c.width=Math.round(w2*d);c.height=Math.round(h2*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#120d0a';g.fillRect(0,0,w2,h2);
    if(EQ.length<2){g.fillStyle='#8a7a6a';g.font='11px sans-serif';g.fillText('Curva do saldo aparece em instantes',4,14);return}
    const lo=Math.min(...EQ),hi=Math.max(...EQ),rg=hi-lo||1;g.strokeStyle=EQ[EQ.length-1]>=EQ[0]?'#4fd17f':'#ff6a5c';g.lineWidth=1.5;g.beginPath();EQ.forEach((v,i)=>{const x=i/(EQ.length-1)*w2,y=h2-3-(v-lo)/rg*(h2-6);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
+// ---------- modo agressivo ----------
+function agrBtn(){const b=$('b-agr');b.textContent=CFG.agr?'⚡ Agressivo':'🐢 Calmo';b.title=CFG.agr?'Agressivo: quase todo o valor em cada compra, sinais mais fracos valem, giro rápido, teste de 10+10 operações. Clique para o modo calmo.':'Calmo: compras menores, só sinais fortes, evita horários ruins, teste de 20+20. Clique para o agressivo.'}
+$('b-agr').addEventListener('click',()=>{CFG.agr=!CFG.agr;saveCfg();MIN=CFG.agr?10:20;DD=CFG.agr?.08:.03;agrBtn();CHS.nextR=Date.now()+(CFG.agr?180000:60000);lastEvt=`${hm()} Modo ${CFG.agr?'agressivo: os traders operam bem mais e com quase todo o valor':'calmo: menos operações e compras menores'}.`;renderPanels()});
+agrBtn();
 // ---------- saque por Pix: só abre a Binance; o app não saca ----------
 $('b-pix').addEventListener('click',()=>{try{$('x-pix').value=localStorage.getItem('mesa-pix')||''}catch(e){}$('x-out').textContent='';
  const sv=traders.reduce((s,x)=>s+x.saved,0);
