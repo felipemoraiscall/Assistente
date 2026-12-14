@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 import autostart  # noqa: E402
 import escritorio  # noqa: E402
+import gpu  # noqa: E402
 import hook_server  # noqa: E402
 import updater  # noqa: E402
 from config import Config, app_dir  # noqa: E402
@@ -62,11 +63,11 @@ def main():
         except Exception:
             pass
 
-    # a porta local só garante um ARK Trader aberto por vez
+    # a porta local entrega a página do escritório e garante um ARK Trader aberto por vez
     # (e responde aos hooks antigos do Claude Code sem fazer nada)
     for attempt in range(20 if "--restarted" in sys.argv else 1):
         try:
-            hook_server.start(lambda p: None, lambda p: None)
+            hook_server.start(lambda p: None, lambda p: None, panel=escritorio.PANEL)
             break
         except OSError:
             if attempt < 19 and "--restarted" in sys.argv:
@@ -105,15 +106,34 @@ def main():
     def bg(f):
         return lambda *_: threading.Thread(target=f, daemon=True).start()
 
+    adapters = gpu.list_adapters()
+
     def open_office():
         try:
-            escritorio.open_office()
+            escritorio.open_office(cfg["gpu"], adapters)
         except Exception as e:
             log.exception("Falha ao abrir o escritório")
             notify(f"Não consegui abrir o escritório: {e}")
 
+    def choose_gpu(value):
+        def _f(*_):
+            cfg["gpu"] = value
+            notify(f"Placa de vídeo: {gpu.label(value, adapters)}. Vale ao abrir o escritório de novo "
+                   "(feche a janela dele antes).")
+        return _f
+
+    def gpu_items():
+        auto = gpu.label("auto", adapters)
+        opts = [("auto", f"Automático ({auto})")]
+        opts += [(a["name"], f"{a['name']} ({a['kind']}, {a['vram_mb']} MB)" if a["vram_mb"] else f"{a['name']} ({a['kind']})")
+                 for a in adapters]
+        opts += [("cpu", "Processador (CPU, sem placa de vídeo)")]
+        return [pystray.MenuItem(text, choose_gpu(v), checked=(lambda v: lambda item: cfg["gpu"] == v)(v), radio=True)
+                for v, text in opts]
+
     icon.menu = pystray.Menu(
         pystray.MenuItem("Abrir escritório", bg(open_office), default=True),  # clique no ícone
+        pystray.MenuItem("Placa de vídeo", pystray.Menu(gpu_items)),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(lambda item: f"{APP} {updater.current_version()}", None, enabled=False),
         pystray.MenuItem("Procurar atualização", bg(lambda: check_update(manual=True))),
