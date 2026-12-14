@@ -157,13 +157,16 @@ def test_ponte_api():
     try:
         with urllib.request.urlopen(base + "/api/status") as r:
             st = json.loads(r.read())
-            assert st["local"] is True and st["app"] == "ARK Trader" and st["version"] == "t"
+            assert st["local"] is True and st["app"] == "ARK Trader" and st["version"] == "t" and st["ws"] is False
         req = urllib.request.Request(base + "/api/binance-demo/api/v3/account?timestamp=1&signature=abc",
                                      headers={"X-MBX-APIKEY": "k123", "Cookie": "x=1"})
         with urllib.request.urlopen(req) as r:
             assert json.loads(r.read()) == {"ok": True}
         assert seen["path"] == "/api/v3/account?timestamp=1&signature=abc" and seen["key"] == "k123"
         assert seen["cookie"] is None  # só repassa os cabeçalhos permitidos
+        with urllib.request.urlopen(base + "/api/binance/demo/api/v3/account?x=1") as r:  # apelido da v17
+            r.read()
+        assert seen["path"] == "/api/v3/account?x=1"
         req = urllib.request.Request(base + "/api/binance-demo/api/v3/order", data=b"a=1", method="POST")
         urllib.request.urlopen(req).read()
         assert seen["method"] == "POST" and seen["body"] == b"a=1"
