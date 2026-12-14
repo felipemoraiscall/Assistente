@@ -86,6 +86,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .obody{flex:1;min-height:0;display:flex;flex-direction:column;gap:1px;overflow:hidden}.orow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr);gap:4px;white-space:nowrap}.orow span{overflow:hidden;text-overflow:ellipsis}.orow span:nth-child(n+3){text-align:right}.ops .eq{flex:1;min-height:14px;width:100%;border-radius:3px;margin-top:2px}.ops .mut{color:var(--mut)}
 .vlist{font-size:12px;color:var(--mut);margin:0}.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}.vgrid label{display:grid;gap:1px;font-size:12px}.vgrid select{font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #4a372b;border-radius:4px}#modal2 .mbox{max-height:94vh;overflow:auto}
 .mic{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:8;pointer-events:auto;background:#1b130ff2;border:2px solid #f0b90b;border-radius:10px;padding:8px 12px;display:grid;gap:6px;min-width:min(90%,360px);max-width:94%;color:var(--ink);font:14px/1.35 "Nunito Sans",sans-serif;box-shadow:0 6px 20px #0008}.mic[hidden]{display:none}.mic b{color:#f0b90b;font:700 15px "Pixelify Sans",monospace}.mic input{font:14px "Nunito Sans",sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #6a5242;background:#2d221c;color:var(--ink)}.mic div{display:flex;gap:6px;justify-content:flex-end}.mic button{min-height:32px;padding:0 12px;border:0;border-radius:7px;font:700 13px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.mic button.pri{background:#f0b90b;color:#1b120d}#b-mic.on{background:#c0392b;color:#fff}
+.pan .last.meta{pointer-events:auto;display:flex;align-items:center;gap:4px;white-space:nowrap;font-weight:700;color:var(--ink)}.mbar{flex:1;height:7px;min-width:20px;background:#3a2c23;border-radius:3px;overflow:hidden;display:block}.mbar b{display:block;height:100%;width:0;background:#e8c547}.mbar.ok b{background:#4fd17f}.minp{width:4.2em;font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #e8c547;border-radius:3px}
 </style>
 </head>
 <body>
@@ -528,7 +529,7 @@ function engStatus(){const el=document.getElementById('engst');if(!el)return;
  else if(ENG.fb){el.textContent='⚠ Processador';el.className='eng fb';el.title='Seu navegador ou placa não aceitou o cálculo na placa de vídeo. Os traders continuam no processador.'}
  else{el.textContent='Ligando placa…';el.className='eng'}}
 const MIN=20,DD=.03;const newQ=()=>({n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0});
-traders.forEach((e,i)=>{e.lh=newHH().h;e.ld=newHH().d;e.q=newQ();e.rec={};e.L=newLearn();e.coins=[...e.p.coins];e.cp={};e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.tried=new Set();e.wait=1+i;e.k=i;e.pos=null;e.stopped=false;e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.last=null});
+traders.forEach((e,i)=>{e.lh=newHH().h;e.ld=newHH().d;e.q=newQ();e.rec={};e.L=newLearn();e.coins=[...e.p.coins];e.cp={};e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.tried=new Set();e.wait=1+i;e.k=i;e.pos=null;e.stopped=false;e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.last=null});
 let swaps=0,passes=0,approved=0,rejected=0,lastEvt='Nada ainda. A Bia está olhando o mercado.';
 function stepTrader(e,dt){
  if(e.pos){if(e.pos.pending||e.pos.closing||!e.pos.entry)return;const m=M[e.pos.sym],r=m.price/e.pos.entry-1;
@@ -832,9 +833,17 @@ function renderIdeas(){chatStatus();const ls=document.getElementById('i-list');i
   return li}))}
 // metas e prêmios
 const GOALS=[{k:'g1',txt:'primeira operação com lucro',it:'cafe',nm:'um café',ok:e=>e.w>=1},{k:'g2',txt:'+1% no total',it:'planta',nm:'uma plantinha',ok:e=>e.bal+e.saved-STAKE>=STAKE*.01},{k:'g3',txt:'estratégia aprovada',it:'medalha',nm:'uma medalha',ok:e=>e.q.phase==='aprovada'},{k:'g4',txt:'+3% no total',it:'trofeu',nm:'um troféu',ok:e=>e.bal+e.saved-STAKE>=STAKE*.03}];
-function goals(e){GOALS.forEach(g=>{if(e.gd[g.k]||!g.ok(e))return;e.gd[g.k]=1;e.items.push(g.it);
+// metas: barra de progresso pelo resultado líquido desde que a meta foi dada; só bate com 100% e no mínimo 10 operações
+const PRZ=GOALS.map(g=>[g.it,g.nm]),GMIN=10,resOf=e=>e.bal+e.saved-STAKE;
+function biaPct(e){const acc=e.n?e.w/e.n:.5,r=resOf(e)/STAKE*100,lv=(e.goal&&e.goal.lv)||0;let p=r<0||acc<.45?.5:acc>.55&&r>1?1.5:1;return Math.min(3,p+lv*.25)}
+function setGoal(e,lv){e.goal={pct:biaPct({...e,goal:{lv}}),base:resOf(e),n0:e.n,t:Date.now(),by:'Bia',lv}}
+function goalProg(e){const g=e.goal;return g?Math.max(0,(resOf(e)-g.base)/(g.pct/100*STAKE)):0}
+function goals(e){if(!e.goal)setGoal(e,0);const g=e.goal;if(goalProg(e)<1||e.n-g.n0<GMIN)return;
+ const [it,nm]=PRZ[Math.min(g.lv,PRZ.length-1)];e.items.push(it);const txt=`+${fmt(g.pct,1)}% líquido`;
  const c=document.createElement('div');c.className='pnl up';c.textContent='🎉 Meta!';c.style.left=e.d.x/W*100+'%';c.style.top=(e.d.y-28)/H*100+'%';ov.appendChild(c);setTimeout(()=>c.remove(),1600);
- say(e,`Aê, bati a meta: ${g.txt}! Ganhei ${g.nm}, que da hora!`,6000);evt('meta',e,{meta:g.txt,premio:g.nm});lastEvt=`${hm()} ${e.p.name} bateu a meta "${g.txt}" e ganhou ${g.nm}.`;flash(e.pan)})}
+ say(e,`Aê, bati a meta de ${txt}! Ganhei ${nm}, que da hora!`,6000);evt('meta',e,{meta:txt,premio:nm});lastEvt=`${hm()} ${e.p.name} bateu a meta (${txt} em ${e.n-g.n0} operações) e ganhou ${nm}. A Bia deu uma meta nova.`;flash(e.pan);
+ const by=g.by,fp=g.pct;setGoal(e,g.lv+1);if(by==='Felipe'){e.goal.pct=fp;e.goal.by='Felipe'}}
+setInterval(()=>{if(waiting)return;traders.forEach(e=>{const g=e.goal;if(!g||g.by!=='Bia'||Date.now()-g.t<1800000)return;const np=biaPct(e);g.t=Date.now();if(Math.abs(np-g.pct)>=.25){lastEvt=`${hm()} Bia revisou a meta de ${e.p.name}: de +${fmt(g.pct,1)}% para +${fmt(np,1)}%.`;g.pct=np}})},60000);
 function prize(k,bx,by){switch(k){
  case 'cafe':P(bx,by-4,4,4,'#f4f4f4');P(bx+4,by-3,1,2,'#f4f4f4');P(bx+1,by-4,2,1,'#6b3e22');break;
  case 'planta':P(bx,by-2,5,2,'#b5562f');P(bx+1,by-5,3,3,'#4f9a4f');P(bx+2,by-6,1,1,'#7fd07f');break;
@@ -902,7 +911,7 @@ let KEYERR='';
 setTimeout(autoKey,800);
 bPause.addEventListener('click',()=>{if(waiting){startRun('Treino sem chave');return}paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
 document.getElementById('b-reset').addEventListener('click',()=>{STAKE=deskCap()/traders.length;dayStop=false;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
- approved=0;rejected=0;traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=e.coins.join(' + ')});
+ approved=0;rejected=0;traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=e.coins.join(' + ')});
  lastEvt=`${hm()} Mesa recomeçada: ${rs(STAKE*traders.length)} liberados, ${rs(STAKE)} por trader.`;renderPanels()});
 function li(k,v,cls){const l=document.createElement('li');l.append(el('span',k),el('b',v,cls));return l}
 function drawMini(cv2,m,pos){
@@ -926,7 +935,12 @@ function renderPanels(){
   e.coins.forEach((sym,i)=>{const m=M[sym],r=u.rows[i],cp=e.cp[sym]||{p:0,n:0};if(!m)return;
    const open=e.pos&&e.pos.entry&&e.pos.sym===sym;r.h.replaceChildren(el('b',sym),el('span',(m.ch>=0?'+':'')+fmt(m.ch||0,1)+'%',m.ch>=0?'up':'dn'),el('span',open?'comprado':cp.n?brl(cp.p):'',open?'pos':cp.p>=0?'up':'dn'));
    drawMini(r.c,m,open?e.pos:null)});
-  if(e.last){u.last.textContent=`Última: ${e.last.sym} ${brl(e.last.v)}`;u.last.className='last '+(e.last.v>0?'up':'dn')}});
+  if(!e.goal)setGoal(e,0);if(!u.mt){u.last.textContent='';u.mt=el('span','');u.mb=document.createElement('i');u.mb.className='mbar';u.mb.append(document.createElement('b'));u.mp=el('span','');u.last.append(u.mt,u.mb,u.mp);u.last.style.cursor='pointer';
+   u.last.addEventListener('click',()=>{if(u.last.querySelector('input'))return;const inp=document.createElement('input');inp.type='number';inp.step='0.5';inp.min='0.5';inp.max='20';inp.value=e.goal.pct;inp.className='minp';inp.title='Sua meta para este trader (%). Vazio = a Bia decide.';u.last.append(inp);inp.focus();inp.select();
+    let fin=0;const done=ok=>{if(fin++)return;if(ok){const v=parseFloat(String(inp.value).replace(',','.'));if(v>0){e.goal.pct=Math.min(20,v);e.goal.by='Felipe';lastEvt=`${hm()} Você definiu a meta de ${e.p.name}: +${fmt(e.goal.pct,1)}%.`}else if(inp.value===''){e.goal.by='Bia';e.goal.pct=biaPct(e);e.goal.t=Date.now()}}inp.remove();renderPanels()};
+    inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')done(true);if(ev.key==='Escape')done(false)});inp.addEventListener('blur',()=>done(true))})}
+  {const g=e.goal,pr=goalProg(e),k=e.n-g.n0;u.mt.textContent=`Meta +${fmt(g.pct,1)}%${g.by==='Felipe'?' (você)':' (Bia)'}`;u.mb.firstChild.style.width=Math.min(100,pr*100)+'%';u.mb.className='mbar'+(pr>=1?' ok':'');u.mp.textContent=`${Math.min(999,Math.round(pr*100))}% · ${Math.min(k,GMIN)}/${GMIN} op.`;
+   u.last.className='last meta';u.last.title=`Barra = resultado líquido (já com taxas) desde que a meta foi dada. Bate só com 100% e pelo menos ${GMIN} operações. ${g.by==='Bia'?'A Bia revê a cada 30 min.':'Definida por você.'} Clique para mudar (vazio = a Bia decide).${e.last?` Última operação: ${e.last.sym} ${brl(e.last.v)}.`:''}`}});
  mRows.replaceChildren(...TOP.slice(0,6).map(c=>{const r=document.createElement('div');r.className='mrow';
   const bar=document.createElement('i');bar.style.width=Math.min(100,Math.max(2,Math.abs(c.ch)/30*100))+'%';if(c.ch<0)bar.className='dn';const bw=document.createElement('span');bw.className='bar';bw.appendChild(bar);
   r.append(el('b',c.s),el('span',(c.ch>=0?'+':'')+fmt(c.ch,1)+'%',c.ch>=0?'up':'dn'),bw,el('span',c.to?'→ '+c.to.p.name:c.ch>=12?'em alta':'',c.to?'to':'hot'));return r}));
