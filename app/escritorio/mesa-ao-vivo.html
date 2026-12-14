@@ -17,12 +17,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Nunito Sans",
 header{display:flex;align-items:center;gap:14px;padding:6px 8px;height:48px;flex:none}
 h1{font:700 26px/1 "Pixelify Sans",monospace;margin:0;white-space:nowrap}
 h1 b{color:var(--acc)}
-.tick{flex:1;background:#120d0a;border:2px solid var(--line);border-radius:8px;overflow:hidden;white-space:nowrap;font:500 14px/1 "Pixelify Sans",monospace;padding:8px 0;position:relative}
+.tick{flex:1;background:#120d0a;border:2px solid var(--line);border-radius:8px;overflow:hidden;white-space:nowrap;font:700 15px/1 "Nunito Sans",sans-serif;padding:8px 0;position:relative}
 .tick .run{display:inline-flex;gap:26px;padding-left:14px;animation:run 50s linear infinite}
 .tick span i{font-style:normal;margin-left:5px}
 .tick small{position:absolute;right:0;top:0;bottom:0;background:#120d0a;color:var(--mut);font:12px/30px "Nunito Sans",sans-serif;padding:0 8px}
 @keyframes run{to{transform:translateX(-50%)}}
-#clk{font:500 22px "Pixelify Sans",monospace;color:var(--acc)}
+#clk{font:800 22px "Nunito Sans",sans-serif;color:var(--acc)}
 .up{color:#6fe39a}.dn{color:#ff7a6b}
 main{flex:1;display:grid;place-items:center;padding:0 8px 6px;min-height:0}
 .wrap{width:100%}
@@ -30,15 +30,15 @@ main{flex:1;display:grid;place-items:center;padding:0 8px 6px;min-height:0}
 canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges}
 #ov{position:absolute;inset:0;pointer-events:none}.ctl{pointer-events:auto}
 .tag{position:absolute;transform:translate(-50%,-100%);font:500 clamp(10px,calc(var(--u) * 5.88),14px)/1.1 "Pixelify Sans",monospace;background:#1b130fe0;color:#fff;padding:1px 5px 2px;border-radius:3px;white-space:nowrap;border-bottom:2px solid var(--c)}
-.plate{position:absolute;transform:translate(-50%,-50%);font:700 clamp(9px,calc(var(--u) * 5.32),13px)/1 "Pixelify Sans",monospace;color:#16100c;background:var(--c);padding:2px 4px;border-radius:2px;white-space:nowrap}
+.plate{position:absolute;transform:translate(-50%,-50%);font:800 clamp(11px,calc(var(--u) * 6),15px)/1 "Nunito Sans",sans-serif;color:#16100c;background:var(--c);padding:2px 4px;border-radius:2px;white-space:nowrap}
 .plate.flash,.pan.flash{animation:fl .5s 4}
 @keyframes fl{50%{filter:brightness(1.8)}}
-.rtip{position:absolute;transform:translate(-50%,-100%);z-index:9;pointer-events:none;white-space:pre;font:500 clamp(10px,calc(var(--u) * 5.6),13px)/1.25 "Pixelify Sans",monospace;background:#1b130ff0;color:#fff;padding:4px 7px;border-radius:4px;border:1px solid #5a4a3a}
-.pnl{position:absolute;transform:translate(-50%,-100%);font:700 clamp(10px,calc(var(--u) * 6.16),15px) "Pixelify Sans",monospace;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000;animation:rise 1.5s ease-out forwards}
+.rtip{position:absolute;transform:translate(-50%,-100%);z-index:9;pointer-events:none;white-space:pre;font:600 clamp(11px,calc(var(--u) * 5.8),14px)/1.3 "Nunito Sans",sans-serif;background:#1b130ff0;color:#fff;padding:4px 7px;border-radius:4px;border:1px solid #5a4a3a}
+.pnl{position:absolute;transform:translate(-50%,-100%);font:800 clamp(11px,calc(var(--u) * 6.4),16px) "Nunito Sans",sans-serif;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,1px -1px 0 #000;animation:rise 1.5s ease-out forwards}
 @keyframes rise{to{transform:translate(-50%,-280%);opacity:0}}
 .pan{position:absolute;background:#18110dee;border:2px solid var(--c);border-radius:6px;padding:calc(var(--u) * 2.8) calc(var(--u) * 3.92);font:clamp(9px,calc(var(--u) * 5.6),14px)/1.3 "Nunito Sans",sans-serif;color:var(--ink);display:flex;flex-direction:column;gap:calc(var(--u) * 1.4);overflow:hidden}
 .pan .ph{display:flex;justify-content:space-between;align-items:baseline;gap:4px;white-space:nowrap;font:700 clamp(10px,calc(var(--u) * 6.44),16px)/1.1 "Pixelify Sans",monospace;color:var(--c)}
-.pan .ph em{font-style:normal;font-size:.8em}
+.pan .ph em{font-style:normal;font-size:.8em;font-family:"Nunito Sans",sans-serif;font-weight:700}
 .pan .who{color:var(--mut)}.pan .who.ok{color:#6fe39a;font-weight:700}.pan .who b{color:var(--ink)}
 .pan dl{display:grid;grid-template-columns:auto 1fr;gap:0 calc(var(--u) * 3.36);margin:0}
 .pan dt{color:var(--mut)}.pan dd{margin:0;text-align:right;font-weight:700;white-space:nowrap}
@@ -48,7 +48,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .soc b{color:var(--ink)}.pan .spark{flex:1;display:flex;align-items:flex-end;gap:1px;min-height:20px;background:#120d0a;border-radius:3px;padding:2px}.pan .spark i{flex:1;background:#4fd17f}.pan .spark i.dn{background:#ff6a5c}
 .coins{display:grid;gap:1px}.coin{display:flex;gap:6px;align-items:baseline;white-space:nowrap}.coin span:last-child{margin-left:auto}.coin span{text-align:right;font-weight:700}.coin .pos{color:#e8c547}
 .charts{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:calc(var(--u) * 1.68);min-height:0}.chart{display:flex;flex-direction:column;min-height:0}.chart canvas{flex:1;width:100%;min-height:0;border-radius:3px;image-rendering:auto}
-.mkt .rows{display:grid;gap:2px;flex:1}.mrow{display:grid;white-space:nowrap;grid-template-columns:3.4em 3.6em minmax(0,1fr) 4em;gap:calc(var(--u) * 3.36);align-items:center}.mrow b{font-family:"Pixelify Sans",monospace}.mrow .up,.mrow .dn{font-weight:700;text-align:right}.mrow .bar{height:calc(var(--u) * 4.48);min-height:6px;background:#3a2c23;border-radius:2px;overflow:hidden}.mrow .bar i{display:block;height:100%;background:#4fd17f}.mrow .bar i.dn{background:#ff6a5c}.mrow .to{color:#e8c547;font-weight:700}.mrow .hot{color:var(--mut)}
+.mkt .rows{display:grid;gap:2px;flex:1}.mrow{display:grid;white-space:nowrap;grid-template-columns:3.4em 3.6em minmax(0,1fr) 4em;gap:calc(var(--u) * 3.36);align-items:center}.mrow b{font-family:"Nunito Sans",sans-serif;font-weight:800}.mrow .up,.mrow .dn{font-weight:700;text-align:right}.mrow .bar{height:calc(var(--u) * 4.48);min-height:6px;background:#3a2c23;border-radius:2px;overflow:hidden}.mrow .bar i{display:block;height:100%;background:#4fd17f}.mrow .bar i.dn{background:#ff6a5c}.mrow .to{color:#e8c547;font-weight:700}.mrow .hot{color:var(--mut)}
 .mkt .pass{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid #4a372b;padding-top:calc(var(--u) * 1.68);color:#e8c547}
 .note.live{background:#4fd17fdd}
 .ctl{gap:calc(var(--u) * 1.68);font-size:clamp(9px,calc(var(--u) * 5.15),13px)}.ctl .acc{display:flex;gap:2px}.ctl .acc button{flex:1;font:700 1em 'Nunito Sans',sans-serif;border:1px solid #6a5242;border-radius:3px;background:#2d221c;color:var(--mut);padding:1px 0;white-space:nowrap}.ctl .acc .sel{background:#e8794f;color:#1b120d;border-color:#e8794f}.ctl .acc button:disabled{opacity:.6;cursor:not-allowed}.ctl label{display:flex;align-items:center;gap:4px;cursor:pointer}.ctl .off{opacity:.55;cursor:not-allowed}
@@ -65,7 +65,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .mbox .ck{display:flex;gap:8px;align-items:center}.mbox .row{display:flex;gap:8px;flex-wrap:wrap}.mbox button{min-height:44px;flex:1;border:0;border-radius:8px;font:700 15px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.mbox button.pri{background:#f0b90b;color:#1b120d}.mbox button:disabled{opacity:.5;cursor:not-allowed}.mbox #m-out{font-weight:700;color:var(--ink)}.mbox #m-out.ok{color:#6fe39a}.mbox #m-out.bad{color:#ff7a6b}
 .pz{color:#e8c547}.pan dl.d4{grid-template-columns:auto 1fr auto 1fr;gap:0 calc(var(--u) * 2.8)}.hrs{display:grid;gap:1px}.strip{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;height:calc(var(--u) * 4.48);min-height:6px}.strip i{background:#3a2c23;border-radius:1px}.strip i.now{outline:1px solid #fff}.htx{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92em}.lrn{display:grid;gap:2px;border-top:1px solid #4a372b;padding-top:calc(var(--u) * 1.68)}.foot{display:flex;justify-content:space-between;gap:4px;align-items:baseline}.lrn>b small{font:400 .8em 'Nunito Sans',sans-serif;color:var(--mut)}.lrn>b{font:700 1.05em 'Pixelify Sans',monospace;color:#e8794f}.lrow{display:flex;gap:5px;white-space:nowrap}.lrow b{width:3.2em}.lrow em{margin-left:auto;font-style:normal;color:var(--mut)}.lrn small{color:var(--mut);font-size:.9em}
 .pan .last{border-top:1px solid #4a372b;padding-top:calc(var(--u) * 1.68);font-weight:700}
-.boss .big{font:700 clamp(13px,calc(var(--u) * 9.52),24px)/1.1 "Pixelify Sans",monospace}
+.boss .big{font:800 clamp(13px,calc(var(--u) * 9.52),24px)/1.1 "Nunito Sans",sans-serif}
 .boss ol{margin:0;padding:0;list-style:none}
 .boss li{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}.boss li b{overflow:hidden;text-overflow:ellipsis}.boss .res{font-weight:700}
 .note{position:absolute;right:calc(var(--u) * 3.36);top:calc(var(--u) * 2.24);font:clamp(9px,calc(var(--u) * 5.04),12px) "Nunito Sans",sans-serif;color:#2a1d16;background:#f3e3cfcc;padding:1px 6px;border-radius:3px}
@@ -91,7 +91,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .vlist{font-size:12px;color:var(--mut);margin:0}.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}.vgrid label{display:grid;gap:1px;font-size:12px}.vgrid select{font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #4a372b;border-radius:4px}#modal2 .mbox{max-height:94vh;overflow:auto}
 .mic{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:8;pointer-events:auto;background:#1b130ff2;border:2px solid #f0b90b;border-radius:10px;padding:8px 12px;display:grid;gap:6px;min-width:min(90%,360px);max-width:94%;color:var(--ink);font:14px/1.35 "Nunito Sans",sans-serif;box-shadow:0 6px 20px #0008}.mic[hidden]{display:none}.mic b{color:#f0b90b;font:700 15px "Pixelify Sans",monospace}.mic input{font:14px "Nunito Sans",sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #6a5242;background:#2d221c;color:var(--ink)}.mic div{display:flex;gap:6px;justify-content:flex-end}.mic button{min-height:32px;padding:0 12px;border:0;border-radius:7px;font:700 13px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.mic button.pri{background:#f0b90b;color:#1b120d}#b-mic.on{background:#c0392b;color:#fff}
 .pan .last.meta{pointer-events:auto;display:flex;align-items:center;gap:4px;white-space:nowrap;font-weight:700;color:var(--ink)}.mbar{flex:1;height:7px;min-width:20px;background:#3a2c23;border-radius:3px;overflow:hidden;display:block}.mbar b{display:block;height:100%;width:0;background:#e8c547}.mbar.ok b{background:#4fd17f}.minp{width:4.2em;font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #e8c547;border-radius:3px}
-.pan.wide{flex-direction:row;gap:calc(var(--u) * 4)}.pan.wide .lc{flex:0 0 52%;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * 1.4)}.pan.wide .lc .last{margin-top:auto}.pan.wide .charts{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));min-width:0;flex:1}
+.pan.wide{flex-direction:row;gap:calc(var(--u) * 4)}.pan.wide .lc{flex:0 0 44%;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * 1.4)}.pan.wide .lc .last{margin-top:auto}.pan.wide .charts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));column-gap:calc(var(--u) * 2.5);min-width:0;flex:1}
 .pan.wide .ph em{overflow:hidden;text-overflow:ellipsis;min-width:0;margin-left:6px;flex:1 1 auto;text-align:right}.pan.wide .ph>span{flex:0 0 auto}
 .ogrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:calc(var(--u) * 4)}.ocol{display:flex;flex-direction:column;gap:1px;min-height:0;overflow:hidden}.oh{font:700 .85em 'Nunito Sans',sans-serif;color:var(--c);margin-top:2px}.ops .osum{color:var(--mut)}
 .agr{font-size:.75em;margin-left:4px;color:#f0b90b;pointer-events:auto}
@@ -194,10 +194,10 @@ const rnd=i=>{const x=Math.sin(i*12.9898)*43758.5453;return x-Math.floor(x)};
 let T=0;
 const slot=(c,r)=>({sx:6+c*SW,sy:-6+r*122}),CX=W-15,TW=W-12-26,HW=Math.floor((W-12-26)/2),tslot=p=>({sx:6+(p.h||0)*HW,sy:slot(0,p.r||0).sy});
 const people=[
-{id:'leo',name:'Léo',c:0,role:'t',col:'#f4a261',coins:['BTC','ETH','SOL'],skin:'#f1c6a0',hair:'#5a3825',style:'short',shirt:'#eef0ec',pants:'#3b3f58',shoe:'#2a2a2a',acc:'headset',item:'phone',scr:'crypto'},
-{id:'kaio',name:'Kaio',c:0,h:1,role:'t',col:'#8fa8ff',coins:['BNB','AVAX','SUI'],skin:'#c98e62',hair:'#1d1a1a',style:'curly',shirt:'#2f3352',pants:'#2b2f3a',shoe:'#e8e8e8',acc:'glasses',item:'duck',scr:'deriv'},
-{id:'carla',name:'Carla',c:0,r:1,role:'t',col:'#8cc63f',coins:['XRP','DOGE','ADA'],skin:'#e8b48c',hair:'#2a1a12',style:'long',shirt:'#e76f51',pants:'#2f2a33',shoe:'#1c1c1c',acc:'none',item:'globe',scr:'stock'},
-{id:'tales',name:'Tales',c:0,h:1,r:1,role:'t',col:'#2a9d8f',coins:['LINK','TRX','TON'],skin:'#e0ac85',hair:'#2d2016',style:'cap',cap:'#2a6f66',shirt:'#3a3f55',pants:'#22283a',shoe:'#111111',acc:'none',item:'calc',scr:'fx'},
+{id:'leo',name:'Léo',c:0,role:'t',col:'#f4a261',coins:['BTC','ETH','SOL','LTC','DOT','BCH'],skin:'#f1c6a0',hair:'#5a3825',style:'short',shirt:'#eef0ec',pants:'#3b3f58',shoe:'#2a2a2a',acc:'headset',item:'phone',scr:'crypto'},
+{id:'kaio',name:'Kaio',c:0,h:1,role:'t',col:'#8fa8ff',coins:['BNB','AVAX','SUI','NEAR','APT','ARB'],skin:'#c98e62',hair:'#1d1a1a',style:'curly',shirt:'#2f3352',pants:'#2b2f3a',shoe:'#e8e8e8',acc:'glasses',item:'duck',scr:'deriv'},
+{id:'carla',name:'Carla',c:0,r:1,role:'t',col:'#8cc63f',coins:['XRP','DOGE','ADA','SHIB','XLM','HBAR'],skin:'#e8b48c',hair:'#2a1a12',style:'long',shirt:'#e76f51',pants:'#2f2a33',shoe:'#1c1c1c',acc:'none',item:'globe',scr:'stock'},
+{id:'tales',name:'Tales',c:0,h:1,r:1,role:'t',col:'#2a9d8f',coins:['LINK','TRX','TON','ATOM','UNI','OP'],skin:'#e0ac85',hair:'#2d2016',style:'cap',cap:'#2a6f66',shirt:'#3a3f55',pants:'#22283a',shoe:'#111111',acc:'none',item:'calc',scr:'fx'},
 {id:'bia',name:'Bia',role:'b',col:'#d9a0cf',skin:'#d9a27a',hair:'#3a2418',style:'bun',shirt:'#7a3f6e',pants:'#2e2430',shoe:'#7a3f6e',acc:'none',item:'books',scr:'fund'},
 ];
 // Estratégias: 7 originais + lista que a Bia pesquisou (o que cursos e sites de trading ensinam). Só compra à vista: entra comprando e sai vendendo.
@@ -465,7 +465,7 @@ const REC={n:0,v:0,max:0};const volOf=sym=>{const c=M[sym]&&M[sym].candles;if(!c
 let STAKE=CFG.lim/traders.length,paused=false,waiting=true,dayStop=false;
 function saveCfg(){try{localStorage.setItem('mesa-cfg',JSON.stringify(CFG))}catch(e){}}
 // --- simulado ---
-const SIM=[['BTC',97200,.6],['ETH',3650,.8],['SOL',212,1.1],['BNB',690,.7],['XRP',2.31,1],['DOGE',.41,1.4],['ADA',1.05,1.1],['PEPE',.0000214,2],['SUI',4.2,1.5],['LINK',24.5,1.1],['AVAX',46,1.2],['TRX',.27,.7],['WIF',2.9,2],['FET',1.6,1.6],['TON',6.1,1],['SHIB',.0000268,1.6],['NEAR',6.8,1.3],['ARB',.95,1.4],['INJ',31,1.5],['BONK',.0000385,2.1]];
+const SIM=[['BTC',97200,.6],['ETH',3650,.8],['SOL',212,1.1],['BNB',690,.7],['XRP',2.31,1],['DOGE',.41,1.4],['ADA',1.05,1.1],['PEPE',.0000214,2],['SUI',4.2,1.5],['LINK',24.5,1.1],['AVAX',46,1.2],['TRX',.27,.7],['WIF',2.9,2],['FET',1.6,1.6],['TON',6.1,1],['SHIB',.0000268,1.6],['NEAR',6.8,1.3],['ARB',.95,1.4],['INJ',31,1.5],['BONK',.0000385,2.1],['LTC',105,.9],['DOT',7.5,1.2],['BCH',450,.9],['APT',9.5,1.4],['XLM',.38,1.1],['HBAR',.28,1.3],['ATOM',7,1.2],['UNI',13,1.2],['OP',1.9,1.4]];
 function initSim(){
  M={};SIM.forEach(([s,v,vol])=>{const ch=gauss()*3+1,m={s,price:v,vol,open24:v/(1+ch/100),pump:0,to:null,candles:[]};
   let p=v;for(let i=40;i>0;i--){const o=p;p*=1+gauss()*vol*.002;m.candles.unshift({t:-i,o:p,h:Math.max(o,p)*1.0005,l:Math.min(o,p)*.9995,c:o,v:.5+Math.random()})}
