@@ -25,6 +25,10 @@ log = logging.getLogger(__name__)
 PAGE = "mesa-ao-vivo.html"
 ROUTE = f"/escritorio/{PAGE}"
 RAW_URL = f"https://raw.githubusercontent.com/{REPO}/main/app/escritorio/{PAGE}"
+# API do GitHub: cache de só 60 s (o raw guarda 5 min). Tenta ela primeiro, depois o raw.
+API_URL = f"https://api.github.com/repos/{REPO}/contents/app/escritorio/{PAGE}?ref=main"
+SOURCES = ((API_URL, {"Accept": "application/vnd.github.raw"}), (RAW_URL, {}))
+last = {"source": "", "version": "", "error": ""}
 
 
 def data_root() -> Path:
@@ -41,28 +45,53 @@ def cache_path() -> Path:
     return d / PAGE
 
 
-def refresh(timeout: float = 5) -> bool:
-    """Baixa a página mais nova. Retorna True se conseguiu."""
+def page_version(data: bytes) -> str:
+    m = re.search(rb"PAGE_V\s*=\s*['\"]([^'\"]+)", data)
+    return m.group(1).decode("ascii", "replace") if m else "?"
+
+
+def _ver_key(v: str) -> tuple:
     try:
-        req = urllib.request.Request(RAW_URL, headers={"User-Agent": "ARK-Trader"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            data = r.read()
-        if b"<html" not in data[:2000].lower():
-            raise ValueError("página inválida")
-        tmp = cache_path().with_suffix(".tmp")
-        tmp.write_bytes(data)
-        tmp.replace(cache_path())
-        return True
-    except Exception as e:
-        log.warning("Não baixei o escritório mais novo: %s", e)
-        return False
+        return tuple(int(x) for x in v.split("."))
+    except ValueError:
+        return (0,)
+
+
+def refresh(timeout: float = 10) -> bool:
+    """Baixa a página mais nova (API do GitHub, depois raw). Retorna True se conseguiu."""
+    errors = []
+    for url, extra in SOURCES:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "ARK-Trader", "Cache-Control": "no-cache", **extra})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = r.read()
+            if b"<html" not in data[:2000].lower():
+                raise ValueError("página inválida")
+            tmp = cache_path().with_suffix(".tmp")
+            tmp.write_bytes(data)
+            tmp.replace(cache_path())
+            last.update(source=url.split("/")[2], version=page_version(data), error="")
+            log.info("Escritório v%s baixado de %s", last["version"], last["source"])
+            return True
+        except Exception as e:
+            errors.append(f"{url.split('/')[2]}: {type(e).__name__}: {getattr(e, 'reason', e)}"[:160])
+    last["error"] = " | ".join(errors)
+    log.warning("Não baixei o escritório mais novo: %s", last["error"])
+    return False
 
 
 def page_path() -> Path:
-    """Página a abrir: a baixada (se existir) ou a embutida."""
+    """Página a abrir: a mais nova entre a baixada e a que veio com o app."""
     refresh()
-    cached = cache_path()
-    return cached if cached.exists() and cached.stat().st_size > 0 else bundled()
+    cached, emb = cache_path(), bundled()
+    if not (cached.exists() and cached.stat().st_size > 0):
+        p = emb
+    else:
+        cv, bv = page_version(cached.read_bytes()), page_version(emb.read_bytes()) if emb.exists() else "0"
+        p = emb if _ver_key(bv) > _ver_key(cv) else cached
+    last["serving"] = page_version(p.read_bytes())
+    log.info("Servindo escritório v%s (%s)", last["serving"], "embutido" if p == emb else "baixado")
+    return p
 
 
 def find_browser() -> str | None:
@@ -100,7 +129,7 @@ class Panel:
         self.status = {}  # o main preenche: versão, placa...
 
     def handle(self, method, raw_path, body, headers, raw=b""):
-        res = proxy.handle(method, raw_path, headers, raw, self.status)
+        res = proxy.handle(method, raw_path, headers, raw, {**self.status, **self.office_status()})
         if res is not None:
             return res
         if method != "GET" or raw_path.split("?")[0] not in (ROUTE, "/escritorio/", "/escritorio"):
@@ -108,6 +137,10 @@ class Panel:
         p = self.path or page_path()
         self.path = p
         return 200, "text/html; charset=utf-8", p.read_bytes()
+
+    def office_status(self) -> dict:
+        return {"office": last.get("serving", ""), "office_source": last.get("source", ""),
+                "office_error": last.get("error", "")}
 
 
 PANEL = Panel()

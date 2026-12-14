@@ -211,3 +211,17 @@ def test_ponte_api():
         fake.shutdown()
         proxy.TARGETS.clear()
         proxy.TARGETS.update(old)
+
+
+def test_escritorio_mais_novo(tmp_path, monkeypatch):
+    import escritorio
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(escritorio, "refresh", lambda *a, **k: False)
+    emb = escritorio.bundled().read_bytes()
+    assert escritorio.page_version(emb) not in ("", "?")
+    # cópia baixada antiga: usa a embutida (mais nova)
+    escritorio.cache_path().write_bytes(b"<html><script>const PAGE_V='1';</script></html>")
+    assert escritorio.page_path() == escritorio.bundled()
+    # cópia baixada mais nova: usa a baixada
+    escritorio.cache_path().write_bytes(b"<html><script>const PAGE_V='999';</script></html>")
+    assert escritorio.page_path() == escritorio.cache_path() and escritorio.last["serving"] == "999"
