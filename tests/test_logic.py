@@ -106,12 +106,13 @@ def test_servidor_entrega_escritorio():
     import escritorio
     import hook_server
     escritorio.PANEL.path = escritorio.bundled()
-    srv = hook_server.start(lambda p: None, lambda p: None, port=47899, panel=escritorio.PANEL)
+    srv = hook_server.start(lambda p: None, lambda p: None, port=0, panel=escritorio.PANEL)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
     try:
-        with urllib.request.urlopen("http://127.0.0.1:47899/escritorio/mesa-ao-vivo.html?ark_gpu=cpu") as r:
+        with urllib.request.urlopen(base + "/escritorio/mesa-ao-vivo.html?ark_gpu=cpu") as r:
             assert r.status == 200 and b"<html" in r.read()[:2000].lower()
         try:
-            urllib.request.urlopen("http://127.0.0.1:47899/config.py")
+            urllib.request.urlopen(base + "/config.py")
             assert False, "não deve servir outros arquivos"
         except urllib.error.HTTPError as e:
             assert e.code == 404
@@ -152,8 +153,8 @@ def test_ponte_api():
     old = dict(proxy.TARGETS)
     proxy.TARGETS["binance-demo"] = f"http://127.0.0.1:{fake.server_address[1]}"
     escritorio.PANEL.status = {"version": "t"}
-    srv = hook_server.start(lambda p: None, lambda p: None, port=47898, panel=escritorio.PANEL)
-    base = "http://127.0.0.1:47898"
+    srv = hook_server.start(lambda p: None, lambda p: None, port=0, panel=escritorio.PANEL)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
     try:
         with urllib.request.urlopen(base + "/api/status") as r:
             st = json.loads(r.read())
