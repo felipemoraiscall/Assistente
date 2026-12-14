@@ -87,6 +87,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .vlist{font-size:12px;color:var(--mut);margin:0}.vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}.vgrid label{display:grid;gap:1px;font-size:12px}.vgrid select{font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #4a372b;border-radius:4px}#modal2 .mbox{max-height:94vh;overflow:auto}
 .mic{position:absolute;left:50%;top:6%;transform:translateX(-50%);z-index:8;pointer-events:auto;background:#1b130ff2;border:2px solid #f0b90b;border-radius:10px;padding:8px 12px;display:grid;gap:6px;min-width:min(90%,360px);max-width:94%;color:var(--ink);font:14px/1.35 "Nunito Sans",sans-serif;box-shadow:0 6px 20px #0008}.mic[hidden]{display:none}.mic b{color:#f0b90b;font:700 15px "Pixelify Sans",monospace}.mic input{font:14px "Nunito Sans",sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #6a5242;background:#2d221c;color:var(--ink)}.mic div{display:flex;gap:6px;justify-content:flex-end}.mic button{min-height:32px;padding:0 12px;border:0;border-radius:7px;font:700 13px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.mic button.pri{background:#f0b90b;color:#1b120d}#b-mic.on{background:#c0392b;color:#fff}
 .pan .last.meta{pointer-events:auto;display:flex;align-items:center;gap:4px;white-space:nowrap;font-weight:700;color:var(--ink)}.mbar{flex:1;height:7px;min-width:20px;background:#3a2c23;border-radius:3px;overflow:hidden;display:block}.mbar b{display:block;height:100%;width:0;background:#e8c547}.mbar.ok b{background:#4fd17f}.minp{width:4.2em;font:12px 'Nunito Sans',sans-serif;background:#2d221c;color:var(--ink);border:1px solid #e8c547;border-radius:3px}
+.pan.wide{flex-direction:row;gap:calc(var(--u) * 4)}.pan.wide .lc{flex:0 0 36%;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u) * 1.4)}.pan.wide .lc .last{margin-top:auto}.pan.wide .charts{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:1fr 1fr;min-width:0}
 </style>
 </head>
 <body>
@@ -99,9 +100,9 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 <div id="clk">--:--</div>
 </header>
 <main><div class="wrap"><div class="stage" id="stage">
-<canvas id="c" width="560" height="410" aria-label="Escritório em pixel art com três traders de cripto e a mesa da analista"></canvas>
+<canvas id="c" width="560" height="410" aria-label="Escritório em pixel art com dois traders de cripto e a mesa da analista"></canvas>
 <div id="ov"></div>
-<div id="mic" class="mic" hidden><b id="mic-st">🎤 Ouvindo…</b><span id="mic-tx"></span><input id="mic-in" type="text" placeholder="Ex.: Tales, como foi o dia hoje?" autocomplete="off" hidden><div><button id="mic-ok" type="button" class="pri" hidden>Enviar</button><button id="mic-x" type="button">Cancelar</button></div></div>
+<div id="mic" class="mic" hidden><b id="mic-st">🎤 Ouvindo…</b><span id="mic-tx"></span><input id="mic-in" type="text" placeholder="Ex.: Carla, como foi o dia hoje?" autocomplete="off" hidden><div><button id="mic-ok" type="button" class="pri" hidden>Enviar</button><button id="mic-x" type="button">Cancelar</button></div></div>
 <canvas id="c2" aria-hidden="true"></canvas>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="m-t"><div class="mbox">
 <h3 id="m-t">API da Binance</h3>
@@ -125,7 +126,9 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 <p>Se a placa não aceitar, o sistema passa sozinho para o processador e avisa. Trocar recarrega a página e recomeça a simulação.</p>
 <hr>
 <label class="ck"><input id="o-chat" type="checkbox"> Conversa dos traders com IA local (Ollama)</label>
-<label>Modelo<input id="o-model" type="text" spellcheck="false" autocomplete="off"></label>
+<label>Modelo<input id="o-model" type="text" spellcheck="false" autocomplete="off" list="o-models"></label>
+<datalist id="o-models"><option value="qwen2.5:3b"><option value="qwen2.5:7b"><option value="gemma3:4b"></datalist>
+<p class="vlist">qwen2.5:3b: rápido, cabe inteiro na GTX 1050 (4 GB), mas às vezes erra palavra. qwen2.5:7b: fala bem melhor, mas não cabe todo na placa e roda parte no processador (cada fala leva uns 10 a 30 s). Para usar, rode uma vez no terminal: ollama pull qwen2.5:7b</p>
 <label class="ck"><input id="o-voz" type="checkbox"> Voz nas falas</label>
 <label>Volume da voz<input id="o-vol" type="range" min="0" max="1" step="0.1"></label>
 <p id="o-vlist" class="vlist"></p>
@@ -164,25 +167,17 @@ const cv=document.getElementById('c');cv.width=W;cv.height=H;let ctx=cv.getConte
 {const st=document.getElementById('stage'),wr=document.querySelector('.wrap');st.style.setProperty('--u',`calc(100cqw / ${W})`);if(innerWidth>=760)wr.style.width=`min(100%, calc((100vh - 58px) * ${W} / ${H}))`}
 const P=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const PERS={'Léo':{tag:'animado',d:'animado e otimista, fala com energia e gírias leves, comemora tudo',rate:1.12,pitch:1.1,bias:1},
- 'Kaio':{tag:'cauteloso',d:'cauteloso e desconfiado, sempre pensa primeiro no risco e no que pode dar errado',rate:.94,pitch:.9,bias:-1},
+const PERS={'Léo':{tag:'animado',d:'animado e otimista, fala com energia e gírias leves, comemora tudo, mas também cuida do risco das moedas grandes',rate:1.12,pitch:1.1,bias:1},
  'Carla':{tag:'competitiva',d:'competitiva, gosta de comparar resultados e provocar os colegas de leve, sem ofender',rate:1.08,pitch:1.05,bias:1},
- 'Tales':{tag:'brincalhão',d:'brincalhão, faz piada com quase tudo, mas conhece bem os números',rate:1.05,pitch:1.15,bias:0},
- 'Marina':{tag:'gentil',d:'gentil e paciente, gosta de ajudar e encorajar os colegas',rate:.98,pitch:1.05,bias:-1},
- 'Rui':{tag:'sério',d:'sério e direto, fala pouco, sem rodeios, sempre com números',rate:.92,pitch:.8,bias:0},
  'Bia':{tag:'analista',d:'observadora e didática, explica o mercado de forma simples',rate:1,pitch:1,bias:0}};
 function sh(hex,a){const n=parseInt(hex.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(a<0?v*(1+a):v+(255-v)*a)));return '#'+((1<<24)|(f(n>>16)<<16)|(f(n>>8&255)<<8)|f(n&255)).toString(16).slice(1)}
 function mix(a,b,t){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),m=(s)=>Math.round(((A>>s)&255)*(1-t)+((B>>s)&255)*t);return `rgb(${m(16)},${m(8)},${m(0)})`}
 const rnd=i=>{const x=Math.sin(i*12.9898)*43758.5453;return x-Math.floor(x)};
 let T=0;
-const slot=(c,r)=>({sx:6+c*SW,sy:-6+r*122});
+const slot=(c,r)=>({sx:6+c*SW,sy:-6+r*122}),CX=W-15,TW=W-12-26;
 const people=[
-{id:'leo',name:'Léo',c:0,role:'t',col:'#f4a261',coins:['BTC','ETH'],skin:'#f1c6a0',hair:'#5a3825',style:'short',shirt:'#eef0ec',pants:'#3b3f58',shoe:'#2a2a2a',acc:'headset',item:'phone',scr:'crypto'},
-{id:'kaio',name:'Kaio',c:1,role:'t',col:'#8fa8ff',coins:['SOL','BNB'],skin:'#c98e62',hair:'#1d1a1a',style:'curly',shirt:'#2f3352',pants:'#2b2f3a',shoe:'#e8e8e8',acc:'glasses',item:'duck',scr:'deriv'},
-{id:'carla',name:'Carla',c:2,role:'t',col:'#8cc63f',coins:['XRP','DOGE'],skin:'#e8b48c',hair:'#2a1a12',style:'long',shirt:'#e76f51',pants:'#2f2a33',shoe:'#1c1c1c',acc:'none',item:'globe',scr:'stock'},
-{id:'tales',name:'Tales',c:0,r:1,role:'t',col:'#2a9d8f',coins:['ADA','LINK'],skin:'#e0ac85',hair:'#2d2016',style:'cap',cap:'#2a6f66',shirt:'#3a3f55',pants:'#22283a',shoe:'#111111',acc:'none',item:'calc',scr:'fx'},
-{id:'marina',name:'Marina',c:1,r:1,role:'t',col:'#5b8fd0',coins:['AVAX','SUI'],skin:'#f5d0b0',hair:'#e0b04a',style:'long',shirt:'#1fa59a',pants:'#e9e2d0',shoe:'#c0563a',acc:'none',item:'cactus',scr:'comm'},
-{id:'rui',name:'Rui',c:2,r:1,role:'t',col:'#d96bb0',coins:['TRX','TON'],skin:'#8d5a3b',hair:'#141414',style:'short',shirt:'#c8d6e8',pants:'#2e3f57',shoe:'#3a2418',acc:'glasses',item:'books',scr:'social'},
+{id:'leo',name:'Léo',c:0,role:'t',col:'#f4a261',coins:['BTC','ETH','SOL','BNB','AVAX','SUI'],skin:'#f1c6a0',hair:'#5a3825',style:'short',shirt:'#eef0ec',pants:'#3b3f58',shoe:'#2a2a2a',acc:'headset',item:'phone',scr:'crypto'},
+{id:'carla',name:'Carla',c:0,r:1,role:'t',col:'#8cc63f',coins:['XRP','DOGE','ADA','LINK','TRX','TON'],skin:'#e8b48c',hair:'#2a1a12',style:'long',shirt:'#e76f51',pants:'#2f2a33',shoe:'#1c1c1c',acc:'none',item:'globe',scr:'stock'},
 {id:'bia',name:'Bia',role:'b',col:'#d9a0cf',skin:'#d9a27a',hair:'#3a2418',style:'bun',shirt:'#7a3f6e',pants:'#2e2430',shoe:'#7a3f6e',acc:'none',item:'books',scr:'fund'},
 ];
 const STR=[{n:'Scalping'},{n:'Momentum'},{n:'Rompimento'},{n:'Reversão'},{n:'Médias'},{n:'Contrário'},{n:'Tendência'}];
@@ -342,7 +337,8 @@ function bg(){
  let sky;if(h>=7&&h<17)sky=['#5fb4f0','#bfe6ff'];else if(h>=17&&h<19.5)sky=['#e8735a','#ffd29a'];else if(h>=5&&h<7)sky=['#8fa7e0','#ffc9a0'];else sky=['#0c1533','#2a3a6a'];
  const night=!(h>=6&&h<19);
  for(let y=0;y<H;y+=6){const r=(y/6)|0;P(0,y,W,6,r%2?'#c89a6a':'#c0915f');P(0,y,W,1,'#b5875a');for(let x=(r%3)*16;x<W;x+=48)P(x,y,1,6,'#a77a4c')}
- traders.forEach(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0);baia(sx,sy,SW-2,e.p.col);plant(sx+(e.p.c2===1?28:12),sy+106);P(sx+58,sy+100,7,7,'#6d7480');P(sx+58,sy+100,7,1,'#8a929e')});
+ traders.forEach(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0);baia(sx,sy,TW,e.p.col);plant(sx+52,sy+106);P(sx+60,sy+99,7,7,'#6d7480');P(sx+60,sy+99,7,1,'#8a929e')});
+ {const y0=slot(0,0).sy+111,y1=slot(0,1).sy+131;P(CX-10,y0,20,y1-y0,'#9c7046');P(CX-10,y0,1,y1-y0,'#7d5634');P(CX+9,y0,1,y1-y0,'#7d5634');for(let y=y0+20;y<y1-20;y+=26)P(CX-1,y,2,12,'#b8895a')}
  [0,1].forEach(r=>{const y=slot(0,r).sy+111;P(2,y,W-4,20,'#9c7046');P(2,y,W-4,1,'#7d5634');P(2,y+19,W-4,1,'#7d5634');for(let x=10;x<W;x+=26)P(x,y+9,12,2,'#b8895a')});
  {const {sx,sy}=slot(0,2);baia(sx,sy,SW-2,'#d9a0cf');plant(sx+12,sy+124)}
  lounge();
@@ -369,7 +365,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='19';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='20';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -447,7 +443,7 @@ async function pollStale(){if(!LIVE)return;const now=Date.now();
 async function start(){
  await APPP;
  try{applyTickers(await getJSON(`${API}/api/v3/ticker/24hr`));
-  {const miss=[];traders.forEach(e=>e.coins.forEach((b,i)=>{if(M[b])return;const used=new Set(traders.flatMap(x=>x.coins)),alt=Object.keys(M).filter(s=>!used.has(s)&&M[s].qv>2e7).sort((a,c)=>M[c].qv-M[a].qv)[0];miss.push(b+(alt?'→'+alt:''));if(alt){e.coins[i]=alt;e.plate.textContent=e.coins.join(' + ')}}));
+  {const miss=[];traders.forEach(e=>e.coins.forEach((b,i)=>{if(M[b])return;const used=new Set(traders.flatMap(x=>x.coins)),alt=Object.keys(M).filter(s=>!used.has(s)&&M[s].qv>2e7).sort((a,c)=>M[c].qv-M[a].qv)[0];miss.push(b+(alt?'→'+alt:''));if(alt){e.coins[i]=alt;e.plate.textContent=plateTx(e)}}));
    if(miss.length){liveErr='trocou '+miss.join(', ');lastEvt=`${hm()} Moeda fora da Binance agora: ${miss.join(', ')}.`}}
   const need=traders.flatMap(e=>e.coins).filter(b=>M[b]);if(!need.length)throw new Error('nenhuma moeda veio da Binance');
   const kl=await Promise.allSettled(need.map(loadKlines));if(kl.every(x=>x.status==='rejected'))throw new Error('velas: '+String(kl[0].reason&&kl[0].reason.message||kl[0].reason));
@@ -574,7 +570,7 @@ function scout(){
  if(!best)return;const {e,sym}=best;M[sym].to=null;e.coins[e.coins.indexOf(sym)]=hot.s;hot.to=e;hot.at=T;passes++;
  if(LIVE){unsub(sym);loadKlines(hot.s).then(()=>sub(hot.s))}wantHist(hot.s);
  const msg=`${hm()} Bia viu ${hot.s} +${fmt(hot.ch,1)}% no dia e passou para ${e.p.name} no lugar de ${sym}.`;
- passLog.unshift(msg);lastEvt=msg;e.plate.textContent=e.coins.join(' + ');flash(e.plate);flash(e.pan);flash(boss.pan)}
+ passLog.unshift(msg);lastEvt=msg;e.plate.textContent=plateTx(e);flash(e.plate);flash(e.pan);flash(boss.pan)}
 function floatPnl(e,v,sym){const el=document.createElement('div');el.className='pnl '+(v>0?'up':'dn');el.textContent=`${sym} ${brl(v)}`;el.style.left=(e.d.x+16+(Math.random()*8-4))/W*100+'%';el.style.top=(e.d.y-16)/H*100+'%';ov.appendChild(el);setTimeout(()=>el.remove(),1600)}
 
 // ---------- letreiro ----------
@@ -587,17 +583,18 @@ function renderTick(){
 // ---------- painéis ----------
 const ov=document.getElementById('ov'),stage=document.getElementById('stage');
 function mk(cls,txt,col,par){const el=document.createElement('div');el.className=cls;if(txt)el.textContent=txt;if(col)el.style.setProperty('--c',col);(par||ov).appendChild(el);return el}
+const plateTx=e=>e.coins.length>2?e.coins.length+' moedas':e.coins.join(' + ');
 const pct=v=>v/W*100+'%',pcy=v=>v/H*100+'%';
 ents.forEach(e=>{const t=mk('tag',e.p.name,e.p.col);e.tagEl=t;t.style.left=pct(e.d.x);t.style.top=pcy(e.d.y-18);
- e.plate=mk('plate',e.p.role==='t'?e.coins.join(' + '):'Analista',e.p.col);e.plate.style.left=pct(e.d.x);e.plate.style.top=pcy(e.d.y+14)});
+ e.plate=mk('plate',e.p.role==='t'?plateTx(e):'Analista',e.p.col);e.plate.style.left=pct(e.d.x);e.plate.style.top=pcy(e.d.y+14)});
 {const t=mk('tag','Bug','#e0913f');cat.tag=t}
 {const {sx,sy}=slot(1,2),bx=sx+SW-78;[['Copa',sx+48,sy+16,'#8cc6c0']].forEach(([n,x,y,c])=>{const t=mk('tag',n,c);t.style.left=pct(x);t.style.top=pcy(y)})}
 function box(x,y,w,h,col,cls){const el=mk('pan'+(cls?' '+cls:''),null,col);el.style.left=pct(x);el.style.top=pcy(y);el.style.width=pct(w);el.style.height=pcy(h);return el}
 function el(tag,txt,cls){const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x}
-const UI=traders.map(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0),pan=box(sx+71,sy+13,SW-76,96,e.p.col);e.pan=pan;
- pan.innerHTML='<div class="ph"><span></span><em></em></div><div class="who"></div><dl class="d4"><dt>Recebeu R$</dt><dd></dd><dt>Saldo</dt><dd></dd><dt>Ganhou</dt><dd class="up"></dd><dt>Perdeu</dt><dd class="dn"></dd><dt>Taxas</dt><dd class="dn"></dd><dt>Guardado</dt><dd class="up"></dd></dl><div class="hist"></div><div class="hrs"><div class="strip"></div><div class="htx"></div></div><div class="charts"></div><div class="last"></div>';
+const UI=traders.map(e=>{const {sx,sy}=slot(e.p.c2,e.p.r||0),pan=box(sx+71,sy+13,TW-76,96,e.p.col,'wide');e.pan=pan;
+ pan.innerHTML='<div class="lc"><div class="ph"><span></span><em></em></div><div class="who"></div><dl class="d4"><dt>Recebeu R$</dt><dd></dd><dt>Saldo</dt><dd></dd><dt>Ganhou</dt><dd class="up"></dd><dt>Perdeu</dt><dd class="dn"></dd><dt>Taxas</dt><dd class="dn"></dd><dt>Guardado</dt><dd class="up"></dd></dl><div class="hist"></div><div class="hrs"><div class="strip"></div><div class="htx"></div></div><div class="last"></div></div><div class="charts"></div>';
  {const sp=pan.querySelector('.ph span');sp.textContent=e.p.name;const pz=document.createElement('small');pz.className='pers';pz.textContent=(PERS[e.p.name]||{}).tag||'';const bf=document.createElement('small');bf.className='pers bf';sp.append(pz,bf);e.bfEl=bf}const dd=pan.querySelectorAll('dd'),ch=pan.querySelector('.charts');
- const rows=[0,1].map(()=>{const r=document.createElement('div');r.className='chart';const h=document.createElement('div');h.className='coin';const c=document.createElement('canvas');r.append(h,c);ch.appendChild(r);return {h,c}});
+ const rows=e.coins.map(()=>{const r=document.createElement('div');r.className='chart';const h=document.createElement('div');h.className='coin';const c=document.createElement('canvas');r.append(h,c);ch.appendChild(r);return {h,c}});
  return {e,st:pan.querySelector('.ph em'),who:pan.querySelector('.who'),rec:dd[0],bal:dd[1],gain:dd[2],loss:dd[3],fee:dd[4],sav:dd[5],hist:pan.querySelector('.hist'),strip:pan.querySelector('.strip'),htx:pan.querySelector('.htx'),rows,last:pan.querySelector('.last')}});
 const s1=slot(0,2),mp=box(s1.sx+86,s1.sy+13,SW-90,115,'#d9a0cf','mkt');boss.pan=mp;
 mp.innerHTML='<div class="ph"><span>Maiores altas</span><em>Bia</em></div><div class="rows"></div><div class="pass"></div>';
@@ -622,7 +619,10 @@ let CH={...CHDEF};try{CH={...CHDEF,...JSON.parse(localStorage.getItem('mesa-chat
 const CHS={st:'',err:'',short:'',busy:false,next:Date.now()+1500,nextR:Date.now()+6000,rr:0,warned:false};
 const saveCh=()=>{try{localStorage.setItem('mesa-chat',JSON.stringify(CH))}catch(e){}};
 const CONV=[],IDEAS=[];
-const FEM=new Set(['Carla','Marina','Bia']);
+const FEM=new Set(['Carla','Bia']);
+// fala ruim: vazia, curta demais, com letras de outro alfabeto ou palavras esquisitas
+const ODD=/\b(boi|bao|bor|vamo s|ma no|vc|blz|kkk+)\b/i;
+const badFala=t=>{const x=String(t||'').trim(),w=x.split(/\s+/).filter(Boolean);return !x||w.length<4||/[\u0400-\u04ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(x)||ODD.test(x)||w.filter(y=>y.length>18).length>0||!/[aeiouáéíóúâêôãõ]/i.test(x)};
 const clean=(t,mx=160)=>{let x=String(t==null?'':t).replace(/https?:\/\/\S+/g,'').replace(/[\p{Extended_Pictographic}‍️]/gu,'').replace(/[*#_~`^<>{}\[\]|\\]/g,'')
  .replace(/(\p{L})\1{2,}/gu,'$1').replace(/([!?])\1+/g,'$1').replace(/\.{4,}/g,'...').replace(/\b(\p{L}+)(\s+\1\b)+/giu,'$1').replace(/\s+/g,' ').trim();
  if(x.length>mx){const c=x.slice(0,mx),i=Math.max(c.lastIndexOf('. '),c.lastIndexOf('! '),c.lastIndexOf('? '));x=i>60?c.slice(0,i+1):c.replace(/\s+\S*$/,'')+'…'}return x};
@@ -632,7 +632,7 @@ const MV=/antonio|donato|fabio|humberto|julio|nicolau|valerio|daniel|duarte|andr
  FV=/francisca|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|maria|luciana|vitoria|camila|raquel|fernanda|ava|emma|seraphina|vivienne|jenny|aria|michelle|libby|sonia|xiaoxiao/i;
 let VAS={};
 // vozes: só pt-BR (nunca Portugal) e só as neurais "Online (Natural)"; sobrou agente sem voz boa, fala só por texto
-const VPRI=['Bia','Léo','Carla','Tales','Kaio','Marina','Rui'];
+const VPRI=['Bia','Léo','Carla'];
 const isBR=v=>/^pt[-_]BR$/i.test(v.lang),isGood=v=>isBR(v)&&/natural|online|neural/i.test(v.name),vShort=v=>v.name.replace(/^Microsoft\s+/i,'').replace(/\s*\(.*$/,'').replace(/\s+Online.*$/i,'').replace(/\s*-\s*Portuguese.*$/i,'').trim();
 function pickVoices(){if(!('speechSynthesis' in window))return;
  const br=speechSynthesis.getVoices().filter(isBR),good=br.filter(isGood);
@@ -661,10 +661,10 @@ function brief(e){const q=e.q,L=e.L,bi=k=>{const i=bestI(L,k);return i<0?null:AR
  const hs=Array.from({length:24},(_,h)=>({h,...hourScore(e,h)})).filter(x=>x.ok).sort((a,b)=>b.sc-a.sc),sz=bi('size');
  return {nome:e.p.name,moedas:e.coins.join(' e '),estrategia:e.s.n,fase:q.phase,operacoes_na_estrategia:q.n,acerto_pct:q.n?Math.round(q.w/q.n*100):0,resultado_estrategia_reais:+q.net.toFixed(2),resultado_total_reais:+(e.bal+e.saved-STAKE).toFixed(2),lucro_guardado_reais:+e.saved.toFixed(2),ultimas_operacoes_reais:e.hist.slice(-5).map(v=>+v.toFixed(2)),
   aprendeu:{vende_se_cair_pct:bi('stop'),vende_se_subir_pct:bi('take'),usa_por_compra_pct:sz==null?null:sz*100},melhor_hora:hs[0]?hs[0].h:null,pior_hora:hs.length?hs[hs.length-1].h:null,estrategias_reprovadas:Object.keys(e.rec),...pbFor(e),ideia_anterior:e.lastIdea||null,parado_pela_protecao:e.stopped}}
-async function llm(sys,user,np){
+async function llm(sys,user,np,temp){
  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),120000);
  try{const r=await fetch(oBase()+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,
-  body:JSON.stringify({model:CH.model,stream:false,format:'json',keep_alive:'15m',options:{temperature:.75,num_predict:np||110,repeat_penalty:1.25},messages:[{role:'system',content:sys},{role:'user',content:user}]})});
+  body:JSON.stringify({model:CH.model,stream:false,format:'json',keep_alive:'15m',options:{temperature:temp||.6,num_predict:np||110,repeat_penalty:1.25},messages:[{role:'system',content:sys},{role:'user',content:user}]})});
   if(!r.ok){const e=new Error('HTTP '+r.status);e.http=r.status;try{const b=await r.json();e.body=String(b.erro||b.error||'')}catch(x){}throw e}
   const j=await r.json();try{return JSON.parse((j.message&&j.message.content)||'{}')}catch(e){return {}}}
  finally{clearTimeout(to)}}
@@ -730,9 +730,10 @@ const LISTA=Object.keys(TIPOS).join(', ');
 async function talk(ent,extra,schema,payload,fb,oth){if(oth)payload={...payload,sua_amizade_com_quem_fala_0a100:aff(ent,oth)};
  const role=ent===boss?'analista de mercado da equipe':'trader';
  if(PQ&&PQ.to===ent)PQ=null;
- let r;try{r=await llm(`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É papo real entre parceiros de trampo: português do Brasil bem despojado, com gírias (da hora, que massa, boto fé, maneiro, se liga, flagrou?, mano, véi); um palavrão leve de vez em quando pode, nunca contra alguém. Frases curtas, no máximo 20 palavras, com números reais dos dados quando fizer sentido. Se a amizade com o colega for alta, seja mais próximo; se for baixa, mais seco. Fale sempre do jeito da sua personalidade. Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`,
-  JSON.stringify({...payload,conversa_recente:CONV.slice(-5)}))}catch(x){if(!TH||!TH.length)throw x;r={}}
- let f=clean(r.fala);if(!f||f.length<3||CONV.slice(-6).includes(`${ent.p.name}: ${f}`))f=fb;
+ const sys=`Você é ${ent.p.name}, ${role}, de personalidade ${(PERS[ent.p.name]||{}).d||'tranquila'}, num escritório de trading de cripto (só compra à vista na Binance, conta de teste). É papo real entre parceiros de trampo: português do Brasil bem despojado, com gírias (da hora, que massa, boto fé, maneiro, se liga, flagrou?, mano, véi); um palavrão leve de vez em quando pode, nunca contra alguém. Frases curtas, no máximo 20 palavras, com números reais dos dados quando fizer sentido. Se a amizade com o colega for alta, seja mais próximo; se for baixa, mais seco. Fale sempre do jeito da sua personalidade. Você é ${FEM.has(ent.p.name)?'mulher: use concordância no feminino ao falar de si (ex.: "tô animada")':'homem: use concordância no masculino ao falar de si (ex.: "tô animado")'}. Escreva frases completas e coerentes, com palavras reais do português (nada de palavra inventada ou cortada), e fale sempre do assunto: resultado, estratégia, moedas ou mercado. Exemplos de bom tom: "Boa, Carla! Fechei mais duas no verde, tô com +R$ 4,20 hoje." / "Se liga: o BTC tá andando de lado, vou segurar a mão um pouco." / "Pô, perdi três seguidas, vou reduzir o tamanho das compras." Nada de discurso nem de repetir o que já foi dito. ${extra} Responda só em JSON: ${schema}`;
+ const usr=JSON.stringify({...payload,conversa_recente:CONV.slice(-5)});
+ let r;try{r=await llm(sys,usr);if(badFala(r.fala))r=await llm(sys,usr,0,.35)}catch(x){if(!TH||!TH.length)throw x;r={}}
+ let f=clean(r.fala);if(badFala(f)||CONV.slice(-6).includes(`${ent.p.name}: ${f}`))f=fb;
  SPK[ent.p.name]=(SPK[ent.p.name]||0)+1;SPT[ent.p.name]=Date.now();say(ent,f);CONV.push(`${ent.p.name}: ${f}`);while(CONV.length>14)CONV.shift();if(TH)TH.push(`${ent.p.name}: ${f}`);
  if(oth&&f.includes('?'))PQ={from:ent,to:oth,q:f};
  return {...r,fala:f}}
@@ -825,7 +826,7 @@ function chatStatus(){const ia=document.getElementById('iast');if(ia){ia.textCon
  el.textContent=!CH.on?'💬 desligada':CHS.st==='ok'?`💬 Ideias (${IDEAS.length})`:CHS.st==='erro'?'💬 sem IA':'💬 ligando…';el.className='lnk chst'+(CH.on&&CHS.st==='erro'?' fb':'');
  const o=document.getElementById('o-chatst');if(o)o.textContent=!CH.on?'Conversa desligada.':CHS.st==='erro'?CHS.err:CHS.st==='ok'?`Conversando com ${CH.model}.`:'Ligando a IA local…'}
 function renderIdeas(){chatStatus();const ls=document.getElementById('i-list');if(!ls||!ls.isConnected)return;renderPB();
- {const pr=[];ents.forEach((a,i)=>ents.slice(i+1).forEach(b=>{const v=aff(a,b);if(v!==50)pr.push([a.p.name+' e '+b.p.name,v])}));pr.sort((x,y)=>y[1]-x[1]);const ia=document.getElementById('i-aff');ia.textContent='Falas: '+ents.map(x=>`${x.p.name} ${SPK[x.p.name]||0}`).join(' · ')+'. '+(pr.length?'Amizades: '+pr.slice(0,4).map(([n,v])=>`${n} ${'❤'.repeat(Math.max(1,Math.round((v-50)/12)))}`).filter((x,i)=>pr[i][1]>50).join(' · ')+(pr[pr.length-1][1]<50?` · Meio estremecidos: ${pr[pr.length-1][0]}`:''):'Amizades: ainda se conhecendo.')}
+ {const pr=[];ents.forEach((a,i)=>ents.slice(i+1).forEach(b=>{const v=aff(a,b);if(v!==50)pr.push([a.p.name+' e '+b.p.name,v])}));pr.sort((x,y)=>y[1]-x[1]);const ia=document.getElementById('i-aff');ia.textContent='Falas: '+ents.map(x=>`${x.p.name} ${SPK[x.p.name]||0}`).join(' · ')+'. '+(()=>{const gd=pr.filter(x=>x[1]>50).slice(0,4).map(([n,v])=>`${n} ${'❤'.repeat(Math.max(1,Math.round((v-50)/12)))}`),bd=pr.filter(x=>x[1]<50).map(x=>x[0]);return (gd.length?'Amizades: '+gd.join(' · '):'')+(bd.length?(gd.length?' · ':'')+'Meio estremecidos: '+bd.join(', '):'')||'Amizades: ainda se conhecendo.'})()}
  ls.replaceChildren(...(IDEAS.length?IDEAS:[null]).map(r=>{const li=document.createElement('li');if(!r){li.textContent='Nenhuma conversa ainda.';return li}
   const h=document.createElement('b');h.textContent=`${r.t} ${r.title}`;li.append(h);
   (r.lines||[]).forEach(t=>{const d=document.createElement('div');d.textContent=t;li.append(d)});
@@ -911,7 +912,7 @@ let KEYERR='';
 setTimeout(autoKey,800);
 bPause.addEventListener('click',()=>{if(waiting){startRun('Treino sem chave');return}paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
 document.getElementById('b-reset').addEventListener('click',()=>{STAKE=deskCap()/traders.length;dayStop=false;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
- approved=0;rejected=0;traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=e.coins.join(' + ')});
+ approved=0;rejected=0;traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=plateTx(e)});
  lastEvt=`${hm()} Mesa recomeçada: ${rs(STAKE*traders.length)} liberados, ${rs(STAKE)} por trader.`;renderPanels()});
 function li(k,v,cls){const l=document.createElement('li');l.append(el('span',k),el('b',v,cls));return l}
 function drawMini(cv2,m,pos){
@@ -988,11 +989,12 @@ function bestFriend(e){let b=null,v=59;ents.forEach(x=>{if(x!==e&&aff(e,x)>v){v=
 // pausas
 traders.forEach((e,i)=>{e.state='sit';e.nextBreak=Date.now()+120000+i*45000+Math.random()*90000});
 function seatPt(e){return {x:e.d.x,y:e.d.y+8}}
-function exitPts(e){const r=e.p.r||0;return [seatPt(e),{x:e.d.x-26,y:e.d.y+8},{x:e.d.x-26,y:aisle(r)},{x:corrX,y:aisle(r)}]}
+function exitPts(e){const r=e.p.r||0;return [seatPt(e),{x:e.d.x-26,y:e.d.y+8},{x:e.d.x-26,y:aisle(r)}]}
+const link=(r1,r2)=>r1===r2?[]:[{x:CX,y:aisle(r1)},{x:CX,y:aisle(r2)}];
 function routeTo(e,act,t){
- const out=exitPts(e);let tail=[];
- if(act==='visita'){const r=e.p.r||0,rt=t.p.r||0;tail=rt===r?[{x:t.d.x-26,y:aisle(r)},{x:t.d.x-26,y:t.d.y+8}]:[{x:corrX,y:aisle(rt)},{x:t.d.x-26,y:aisle(rt)},{x:t.d.x-26,y:t.d.y+8}]}
- else{tail=[LZ.L0];if(act==='cafe')tail.push(LZ.coffee);else if(act==='mesa')tail.push(t);else if(act==='wc')tail.push(...LZ.door,LZ.wc)}
+ const r=e.p.r||0,out=exitPts(e);let tail=[];
+ if(act==='visita'){const rt=t.p.r||0;tail=[...link(r,rt),{x:t.d.x-26,y:aisle(rt)},{x:t.d.x-26,y:t.d.y+8}]}
+ else{tail=[...link(r,1),{x:corrX,y:aisle(1)},LZ.L0];if(act==='cafe')tail.push(LZ.coffee);else if(act==='mesa')tail.push(t)}
  return out.concat(tail)}
 function goBreak(e){
  const away=traders.filter(x=>x.state!=='sit').length;if(away>=2)return;
@@ -1025,7 +1027,7 @@ function catStep(dt){
  if(cat.state==='sleep'){if(now<cat.next)return;const r=Math.random();
   if(r<.3)catGo([LZ.food],'eat');else if(r<.5)catGo([LZ.water],'drink');
   else if(r<.75)catGo([{x:LZ.sx+14+Math.random()*(LZ.bx-LZ.sx-30),y:LZ.sy+50+Math.random()*40}],'look');
-  else{const e=pick(traders),r2=e.p.r||0;catGo([LZ.L0,{x:corrX,y:aisle(r2)},{x:e.d.x-30,y:aisle(r2)},{x:e.d.x-30,y:e.d.y+22}],'look')}
+  else{const e=pick(traders),r2=e.p.r||0;catGo([LZ.L0,{x:corrX,y:aisle(1)},...link(1,r2),{x:e.d.x-30,y:aisle(r2)},{x:e.d.x-30,y:e.d.y+22}],'look')}
   cat.home=[...cat.path].reverse().slice(1).concat([{x:LZ.sofa.x,y:LZ.sofa.y}]);return}
  if(cat.state==='walk'){const p=cat.path[0];if(!p){cat.state=cat.then;cat.t=6+Math.random()*5;return}
   const dx=p.x-cat.x,dy=p.y-cat.y,d=Math.hypot(dx,dy),st=24*dt;if(Math.abs(dx)>.5)cat.dir=dx>0?1:-1;cat.f=Math.floor(T*10)%2;
@@ -1113,7 +1115,7 @@ $('x-close').addEventListener('click',()=>$('modal4').classList.remove('on'));
 // ---------- Felipe fala com a equipe (microfone) ----------
 const SRec=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,micBusy=false;
 const nrm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-const NOMES=[['bia','Bia'],['leo','Léo'],['kaio','Kaio'],['caio','Kaio'],['carla','Carla'],['tales','Tales'],['thales','Tales'],['marina','Marina'],['rui','Rui'],['hui','Rui']];
+const NOMES=[['bia','Bia'],['leo','Léo'],['carla','Carla'],['carlinha','Carla']];
 function whoOf(t){const n=' '+nrm(t).replace(/[^a-z ]/g,' ')+' ';for(const [k,v] of NOMES)if(n.includes(' '+k+' '))return ents.find(x=>x.p.name===v)||boss;return boss}
 function micUI(st,tx,typing){const m=$('mic');m.hidden=!st;if(!st)return;$('mic-st').textContent=st;$('mic-tx').textContent=tx||'';$('mic-in').hidden=!typing;$('mic-ok').hidden=!typing;if(typing)$('mic-in').focus()}
 function micStop(){if(rec){try{rec.abort()}catch(e){}rec=null}$('b-mic').classList.remove('on');micUI(null)}
@@ -1131,7 +1133,7 @@ async function answerFelipe(txt){const e=whoOf(txt);micUI(`${e.p.name} está pen
 $('b-mic').addEventListener('click',()=>{if(rec||!$('mic').hidden){micStop();return}hushAll();
  if(!SRec){micUI('Escreva para a equipe','Seu navegador não tem reconhecimento de voz aqui.',true);return}
  rec=new SRec();rec.lang='pt-BR';rec.interimResults=true;rec.continuous=false;let fin='';
- $('b-mic').classList.add('on');micUI('🎤 Ouvindo… fale o nome (Bia, Léo, Tales…)','');
+ $('b-mic').classList.add('on');micUI('🎤 Ouvindo… fale o nome (Bia, Léo ou Carla)','');
  rec.onresult=ev=>{let t='';for(const r of ev.results){t+=r[0].transcript;if(r.isFinal)fin=t}$('mic-tx').textContent=t};
  rec.onerror=ev=>{const r=rec;rec=null;$('b-mic').classList.remove('on');if(ev.error==='aborted')return;micUI('Não deu para ouvir ('+(ev.error==='not-allowed'?'microfone bloqueado':ev.error==='no-speech'?'não ouvi nada':ev.error)+'). Escreva aqui:','',true)};
  rec.onend=()=>{if(!rec)return;rec=null;$('b-mic').classList.remove('on');const t=fin||$('mic-tx').textContent;if(t.trim())answerFelipe(t.trim());else micUI(null)};
