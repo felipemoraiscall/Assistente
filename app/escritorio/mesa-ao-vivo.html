@@ -345,11 +345,11 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,liveErr='';
+const PAGE_V='17.2';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
- try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
-  APP=true;API='/api/binance-data';DEMO='/api/binance-demo';if(j&&j.ws)WSS=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/binance/ws'}catch(e){}}
+ APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
+  APP=true;APPST='ok';APPV=String(j.version||'');API='/api/binance-data';DEMO='/api/binance-demo';if(j&&j.ws)WSS=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/binance/ws'}catch(e){}}
 const APPP=detectApp();
 const STABLE=new Set(['USDC','FDUSD','TUSD','USDP','DAI','BUSD','EUR','AEUR','USD1','XUSD','PAXG','WBTC','WBETH','BFUSD','USDE']);
 let LIVE=false,M={},TOP=[],ws=null,wsId=1;
@@ -429,7 +429,7 @@ async function start(){
  catch(e){LIVE=false;liveErr=String(e&&e.message||e);initSim();setInterval(tickSim,1000)}
  setStatus();ready=true;traders.flatMap(e=>e.coins).forEach(wantHist)}
 const noteEl=document.querySelector('.note');
-function setStatus(){noteEl.textContent=histMsg?histMsg:LIVE?(ws&&ws.readyState===1?'Ao vivo: preços reais da Binance · operações simuladas, taxa de 0,1%':Object.values(M).some(m=>m.polled>Date.now()-20000)?'Ao vivo: preços reais da Binance (a cada 5 s) · operações simuladas':'Conectando à Binance…'):APP?`Sem preços ao vivo (${liveErr||'erro'}) · usando simulação`:LOCAL?`Sem preços ao vivo${liveErr?' ('+liveErr+')':''} · usando simulação`:'Modo simulado · ao vivo só no app ARK Trader';noteEl.className='note'+(LIVE?' live':'')}
+function setStatus(){const vv=` · escritório v${PAGE_V}${APPV?' · app '+APPV:APPST==='fail'?' · app desatualizado ou página fora do app':''}`;noteEl.textContent=(histMsg?histMsg:LIVE?(ws&&ws.readyState===1?'Ao vivo: preços reais da Binance · operações simuladas, taxa de 0,1%':Object.values(M).some(m=>m.polled>Date.now()-20000)?'Ao vivo: preços reais da Binance (a cada 5 s) · operações simuladas':'Conectando à Binance…'):APP?`Sem preços ao vivo (${liveErr||'erro'}) · usando simulação`:LOCAL?`Sem preços ao vivo${liveErr?' ('+liveErr+')':''} · usando simulação`:'Modo simulado · ao vivo só no app ARK Trader')+vv;noteEl.className='note'+(LIVE?' live':'')}
 let ready=false;
 
 // ---------- traders ----------
@@ -623,7 +623,7 @@ async function llm(sys,user){
  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),120000);
  try{const r=await fetch(oBase()+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:ac.signal,
   body:JSON.stringify({model:CH.model,stream:false,format:'json',keep_alive:'15m',options:{temperature:.8,num_predict:140},messages:[{role:'system',content:sys},{role:'user',content:user}]})});
-  if(!r.ok){const e=new Error('HTTP '+r.status);e.http=r.status;throw e}
+  if(!r.ok){const e=new Error('HTTP '+r.status);e.http=r.status;try{const b=await r.json();e.body=String(b.erro||b.error||'')}catch(x){}throw e}
   const j=await r.json();try{return JSON.parse((j.message&&j.message.content)||'{}')}catch(e){return {}}}
  finally{clearTimeout(to)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -698,7 +698,7 @@ async function meeting(e0,pt0){
 function errMsg(err){
  if(err&&err.http===403)return ['Ollama recusou a página','O Ollama recusou esta página. No Windows, rode setx OLLAMA_ORIGINS "*" e reinicie o Ollama.'];
  if(err&&err.http===404)return [`falta o modelo ${CH.model}`,`O modelo ${CH.model} não está instalado. No terminal: ollama pull ${CH.model}`];
- if(err&&err.http===502)return ['Ollama não encontrado','O app não achou o Ollama no seu computador. Abra o Ollama e clique em Testar IA.'];
+ if(err&&err.http===502)return ['Ollama não encontrado',(err.body?err.body+'. ':'O app não achou o Ollama no seu computador. ')+'Abra o Ollama e clique em Testar IA.'];
  if(err&&err.http)return [`Ollama deu erro ${err.http}`,`O Ollama respondeu com erro ${err.http}.`];
  if(err&&err.name==='AbortError')return ['Ollama demorou demais','O Ollama demorou demais para responder. O computador pode estar ocupado; tente Testar IA de novo.'];
  return ['Ollama não encontrado','Ollama não encontrado em localhost:11434. Abra o Ollama e clique em Testar IA.']}
@@ -708,7 +708,7 @@ async function testIA(){
  await APPP;
  CHS.st='testando';CHS.warned=false;chatStatus();
  try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),8000);let r;try{r=await fetch(oBase()+'/api/tags',{signal:ac.signal})}finally{clearTimeout(to)}
-  if(!r.ok){const e=new Error('h');e.http=r.status;throw e}
+  if(!r.ok){const e=new Error('h');e.http=r.status;try{const b=await r.json();e.body=String(b.erro||b.error||'')}catch(x){}throw e}
   const j=await r.json(),names=(j.models||[]).map(m=>m.name||m.model||''),want=CH.model.includes(':')?CH.model:CH.model+':latest';
   if(!names.includes(want)){const e=new Error('m');e.http=404;throw e}
   CHS.st='carregando';chatStatus();TH=[];
@@ -776,21 +776,28 @@ vozBtn();chatStatus();
 $('o-save').addEventListener('click',()=>{const v=(document.querySelector('[name=o-dev]:checked')||{}).value||'gpu';if(v===OPT){$('modal2').classList.remove('on');return}try{localStorage.setItem('mesa-opt',v)}catch(e){}location.reload()});
 $('m-del').addEventListener('click',()=>{API_K='';API_S='';try{localStorage.removeItem('mesa-api')}catch(e){}$('m-key').value='';$('m-sec').value='';mOut.textContent='Chave removida deste navegador.';mOut.className='';apiStatus('API: nenhuma chave',false)});
 async function hmac(sec,msg){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(sec),{name:'HMAC',hash:'SHA-256'},false,['sign']);const b=await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(msg));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function keyAt(base,k,sc){const q=`omitZeroBalances=true&recvWindow=10000&timestamp=${Date.now()}`,sig=await hmac(sc,q);
+ const r=await fetch(`${base}/api/v3/account?${q}&signature=${sig}`,{headers:{'X-MBX-APIKEY':k}}),j=await r.json().catch(()=>({msg:`resposta inesperada (HTTP ${r.status})`}));return {r,j}}
+async function testKey(k,sc){await APPP;
+ let res=await keyAt(DEMO,k,sc),env='Demo (demo.binance.com)';
+ if(APP&&!res.r.ok&&(res.j.code===-2015||res.j.code===-2014)){const t=await keyAt('/api/binance-testnet',k,sc).catch(()=>null);if(t&&t.r.ok){res=t;env='Spot Testnet (testnet.binance.vision)'}else if(t)res.tn=t}
+ res.env=env;return res}
+async function diagTxt(){if(!APP)return '';try{const d=await getJSON('/api/diag');return ' Diagnóstico: '+Object.entries(d).map(([k,v])=>`${k} ${v&&v.ok?'ok':'falhou'}${v&&v.status?' '+v.status:''}${v&&!v.ok&&(v.erro||v.error)?' ('+String(v.erro||v.error).slice(0,60)+')':''}`).join(' · ')+'.'}catch(e){return ''}}
 $('m-save').addEventListener('click',async()=>{
  if(!LOCAL)return;const k=$('m-key').value.trim(),sc=$('m-sec').value.trim();if(!k||!sc){mOut.textContent='Preencha a chave e o segredo.';mOut.className='bad';return}
  API_K=k;API_S=sc;try{if($('m-rem').checked)localStorage.setItem('mesa-api',JSON.stringify({k,s:sc}));else localStorage.removeItem('mesa-api')}catch(e){}
  mOut.textContent='Testando na Binance (ambiente de teste)…';mOut.className='';
- try{const q=`omitZeroBalances=true&recvWindow=10000&timestamp=${Date.now()}`,sig=await hmac(sc,q);
-  const r=await fetch(`${DEMO}/api/v3/account?${q}&signature=${sig}`,{headers:{'X-MBX-APIKEY':k}}),j=await r.json().catch(()=>({msg:`resposta inesperada (HTTP ${r.status})`}));
-  if(!r.ok){mOut.textContent=`A Binance recusou (HTTP ${r.status}${j.code?', código '+j.code:''}): ${String(j.msg||j.erro||j.error||'sem detalhe').slice(0,140).replace(/\.$/,'')}. Confira se a chave é do ambiente de teste (demo.binance.com).`;mOut.className='bad';apiStatus('API: chave com erro',false);return}
+ try{const {r,j,env,tn}=await testKey(k,sc);
+  if(!r.ok){const m=x=>`HTTP ${x.r.status}${x.j.code?', código '+x.j.code:''}: ${String(x.j.msg||x.j.erro||x.j.error||'sem detalhe').slice(0,140).replace(/\.$/,'')}`;
+   mOut.textContent=`A Binance recusou a chave na Demo (${m({r,j})})${tn?` e também na Spot Testnet (${m(tn)})`:''}. Confira se a chave é de uma conta de teste.`+await diagTxt();mOut.className='bad';apiStatus('API: chave com erro',false);return}
   const bals=(j.balances||[]).filter(b=>+b.free>0).slice(0,4).map(b=>`${b.asset} ${fmt(+b.free,2)}`).join(' · ');
-  mOut.textContent=`Chave funcionando. Saldo de teste: ${bals||'vazio'}. Pode sacar? ${j.canWithdraw?'SIM, crie outra chave sem saque':'não, ótimo'}.`;mOut.className=j.canWithdraw?'bad':'ok';apiStatus('API: conectada (teste)',true);if(!j.canWithdraw)startRun('Chave da Binance conectada')}
- catch(e){mOut.textContent=`Não deu para falar com a Binance: ${String(e&&e.message||e).slice(0,120)}${APP?'':' (no app ARK Trader isso passa pelo próprio app)'}.`;mOut.className='bad'}});
+  mOut.textContent=`Chave funcionando na ${env}. Saldo de teste: ${bals||'vazio'}. Pode sacar? ${j.canWithdraw?'SIM, crie outra chave sem saque':'não, ótimo'}.`;mOut.className=j.canWithdraw?'bad':'ok';apiStatus('API: conectada (teste)',true);if(!j.canWithdraw)startRun('Chave da Binance conectada')}
+ catch(e){mOut.textContent=(APPST==='fail'?'O app está desatualizado ou a página foi aberta fora do app, por isso não dá para falar com a Binance.':`Não deu para falar com a Binance: ${String(e&&e.message||e).slice(0,120)}.`)+await diagTxt();mOut.className='bad'}});
 const bPause=document.getElementById('b-pause');
 function startRun(why){if(!waiting)return;waiting=false;$('wait').hidden=true;bPause.textContent='Pausar';lastEvt=`${hm()} ${why}. A equipe começou a operar (simulado).`;CHS.nextR=Date.now()+3000;renderPanels()}
 $('w-api').addEventListener('click',()=>$('b-api').click());$('w-sim').addEventListener('click',()=>startRun('Treino sem chave'));
 bPause.textContent='Iniciar';lastEvt='Aguardando a API da Binance. Coloque a chave ou clique em Iniciar para treinar sem chave.';
-async function autoKey(){if(!LOCAL||!API_K||!API_S)return;await APPP;try{const q=`omitZeroBalances=true&recvWindow=10000&timestamp=${Date.now()}`,sig=await hmac(API_S,q),r=await fetch(`${DEMO}/api/v3/account?${q}&signature=${sig}`,{headers:{'X-MBX-APIKEY':API_K}}),j=await r.json();
+async function autoKey(){if(!LOCAL||!API_K||!API_S)return;try{const {r,j}=await testKey(API_K,API_S);
  if(r.ok&&!j.canWithdraw){apiStatus('API: conectada (teste)',true);startRun('Chave salva conectada')}else apiStatus('API: chave com erro',false)}catch(e){apiStatus('API: sem conexão com a Binance',false)}}
 setTimeout(autoKey,800);
 bPause.addEventListener('click',()=>{if(waiting){startRun('Treino sem chave');return}paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
