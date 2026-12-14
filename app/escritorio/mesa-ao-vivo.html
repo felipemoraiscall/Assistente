@@ -54,6 +54,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .flds input::-webkit-inner-spin-button,.flds input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.flds input{-moz-appearance:textfield;width:4.2em;font:700 1em "Nunito Sans",sans-serif;background:#2d221c;color:var(--ink);border:1px solid #6a5242;border-radius:3px;padding:0 3px;text-align:right}
 .flds input:focus-visible,.btns button:focus-visible{outline:2px solid #e8794f;outline-offset:1px}
 .btns{display:flex;gap:calc(var(--u) * 2.24);margin-top:auto}.btns button{flex:1;font:700 1em "Pixelify Sans",monospace;border:0;border-radius:4px;padding:calc(var(--u) * 1.96) 0;background:#e8794f;color:#1b120d;cursor:pointer}.btns button.on{background:#4fd17f}#b-api{background:#f0b90b}.lnk{background:none;border:0;color:var(--mut);text-decoration:underline;font:inherit;font-size:.9em;padding:0;cursor:pointer;justify-self:start}.apist{font-size:.9em;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.apist.ok{color:#6fe39a}
+.mbox .mlink{display:block;text-align:center;min-height:44px;border-radius:8px;background:#f0b90b;color:#1b120d;font:700 15px/44px "Nunito Sans",sans-serif;text-decoration:none}.mbox .msteps{margin:0;padding-left:20px;font-size:13px;color:var(--mut)}
 .modal{position:absolute;inset:0;background:#0009;display:none;place-items:center;z-index:9;pointer-events:auto}.modal.on{display:grid}
 .mbox{width:min(92%,440px);background:#1b130f;border:2px solid #f0b90b;border-radius:10px;padding:16px;font:15px/1.45 "Nunito Sans",sans-serif;color:var(--ink);display:grid;gap:10px}
 .mbox h3{margin:0;font:700 22px "Pixelify Sans",monospace;color:#f0b90b}.mbox p{margin:0;font-size:14px;color:var(--mut)}.mbox .warn{color:#e8c547}
@@ -83,6 +84,8 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 <h3 id="m-t">API da Binance</h3>
 <p class="warn">Crie a chave SEM permissão de saque. Saques e envios você continua fazendo pelo aplicativo.</p>
 <p id="m-where"></p>
+<a class="mlink" href="https://demo.binance.com/pt-BR/my/settings/api-management" target="_blank" rel="noopener noreferrer">Criar minha chave na Binance ↗</a>
+<ol class="msteps"><li>Entre na sua conta Binance (abre a área de teste).</li><li>Clique em Criar API e dê um nome.</li><li>Deixe a opção de saque desmarcada.</li><li>Copie a chave e o segredo e cole aqui embaixo.</li></ol>
 <label>Chave (API Key)<input id="m-key" type="text" autocomplete="off" spellcheck="false"></label>
 <label>Segredo (Secret Key)<input id="m-sec" type="password" autocomplete="off"></label>
 <label class="ck"><input id="m-rem" type="checkbox"> Lembrar neste computador</label>
