@@ -539,7 +539,8 @@ const sma=(a,n)=>a.length<n?null:a.slice(-n).reduce((s,x)=>s+x,0)/n;
 function signal(n,m){
  if(ENG.ok&&SBIT[n]){const g=GSIG[m.s];if(g&&performance.now()-g.t<2000)return !!(g.m&SBIT[n])}
  if(STRX[n]){try{return m.candles.length>=8&&!!STRX[n](m.candles,m.price)}catch(x){return false}}
- const cl=m.candles.map(c=>c.c);if(cl.length<6)return false;const p=m.price,L=cl.length;
+ const cl=m.candles.map(c=>c.c);if(cl.length<6)return false;return sig7(n,cl,m.price)}
+function sig7(n,cl,p){const L=cl.length;
  switch(n){
  case 'Scalping':return true;
  case 'Momentum':return cl[L-1]>cl[L-2]&&cl[L-2]>cl[L-3];
@@ -601,7 +602,7 @@ async function gpuRun(){
  finally{ENG.busy=false}}
 function engStatus(){const el=document.getElementById('engst');if(!el)return;
  if(OPT==='cpu'){el.textContent='Processador';el.className='eng';el.title='Tudo rodando no processador (escolhido em Opções)'}
- else if(ENG.ok){el.textContent='Placa: '+ENG.name;el.className='eng ok';el.title='Desenho e cálculo dos traders na placa de vídeo: '+ENG.name}
+ else if(ENG.ok){el.textContent='Placa: '+ENG.name;el.className='eng ok';el.title='Na placa de vídeo: desenho, sinais das 31 estratégias (por moeda) e checagem das saídas dos robôs. '+ENG.name}
  else if(ENG.fb){el.textContent='⚠ Processador';el.className='eng fb';el.title='Seu navegador ou placa não aceitou o cálculo na placa de vídeo. Os traders continuam no processador.'}
  else{el.textContent='Ligando placa…';el.className='eng'}}
 let MIN=CFG.agr?10:20,DD=CFG.agr?.08:.03;const newQ=()=>({n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0});
@@ -1148,19 +1149,167 @@ function drawCatWalk(cx,cy,dir,f,down){cx=Math.round(cx);cy=Math.round(cy);const
  const hy=down?-6:-10;X(4,hy,6,5,o);X(4,hy-1,2,1,o);X(8,hy-1,2,1,o);X(8,hy+2,1,1,'#2f8a3a');X(9,hy+3,1,1,'#e88a8a');
  X(-9,-11+f,2,4,o);X(-8,-12+f,1,1,d)}
 function drawCatTop(){if(cat.state==='sleep'){drawCat(cat.x,cat.y);return}drawCatWalk(cat.x,cat.y,cat.dir,cat.state==='walk'?cat.f:0,cat.state==='eat'||cat.state==='drink')}
-// ---------- robôs: 10 por trader (40), cada um testa uma estratégia da lista com dinheiro de teste ----------
+// ---------- robôs: 30 por trader (120), cada um testa uma estratégia da lista com dinheiro de teste ----------
 // Dinheiro de mentira (R$ 100 por robô), preço real, taxa 0,1% por lado. Não usa o Liberado nem a conta Demo.
-const RB=100,RMIN=10,ROBS=[],RPERF={ms:0,n:0,dms:0,dn:0};
+
+// ---------- robôs na placa de vídeo: sinais das 31 estratégias (por moeda) e checagem das saídas (por robô) ----------
+const RWG_SIG=`// sinais das 31 estratégias: 1 linha por moeda; bit i = STR[i]
+@group(0) @binding(0) var<storage,read> d:array<f32>;
+@group(0) @binding(1) var<storage,read_write> o:array<u32>;
+const N=64;const S=324u;
+var<private> B:u32;var<private> L:i32;
+fn O(i:i32)->f32{return d[B+4u+u32(i)*5u];}
+fn Hh(i:i32)->f32{return d[B+5u+u32(i)*5u];}
+fn Lw(i:i32)->f32{return d[B+6u+u32(i)*5u];}
+fn C(i:i32)->f32{return d[B+7u+u32(i)*5u];}
+fn V(i:i32)->f32{return d[B+8u+u32(i)*5u];}
+fn ema(n:i32,e:ptr<function,array<f32,64>>){let k=2.0/f32(n+1);(*e)[0]=C(0);for(var i=1;i<L;i++){(*e)[i]=C(i)*k+(*e)[i-1]*(1.0-k);}}
+fn sma(n:i32,i:i32)->f32{var s=0.0;for(var j=i-n+1;j<=i;j++){s+=C(j);}return s/f32(n);}
+fn sd(n:i32,i:i32)->f32{let m=sma(n,i);var s=0.0;for(var j=i-n+1;j<=i;j++){s+=(C(j)-m)*(C(j)-m);}return sqrt(s/f32(n));}
+fn smaL(n:i32)->f32{var s=0.0;for(var j=L-n;j<L;j++){s+=C(j);}return s/f32(n);}
+fn tr(i:i32)->f32{if(i==0){return Hh(i)-Lw(i);}return max(Hh(i)-Lw(i),max(abs(Hh(i)-C(i-1)),abs(Lw(i)-C(i-1))));}
+fn atr(n:i32,a:ptr<function,array<f32,64>>){var x=0.0;for(var i=0;i<L;i++){let t=tr(i);if(i<n){x=(x*f32(i)+t)/f32(i+1);}else{x=(x*f32(n-1)+t)/f32(n);}(*a)[i]=x;}}
+fn stoch(n:i32,i:i32)->f32{var h=-1e30;var l=1e30;for(var j=i-n+1;j<=i;j++){h=max(h,Hh(j));l=min(l,Lw(j));}if(h>l){return (C(i)-l)/(h-l)*100.0;}return 50.0;}
+fn green(i:i32)->bool{return C(i)>O(i);}
+@compute @workgroup_size(32) fn main(@builtin(global_invocation_id) g:vec3u){
+ let k=g.x;if(k>=arrayLength(&o)){return;}
+ B=k*S;L=i32(d[B]);let hv=d[B+1u]>0.5;let p=1.0;
+ if(L<6){o[k]=0u;return;}
+ var m=1u;
+ let c1=C(L-1);let c2=C(L-2);let c3=C(L-3);
+ if(c1>c2&&c2>c3){m|=2u;}
+ {var mx=-1e30;for(var i=max(0,L-16);i<L-1;i++){mx=max(mx,C(i));}if(p>mx){m|=4u;}}
+ if(p<C(max(0,L-6))*0.997){m|=8u;}
+ if(L>=20){if(smaL(5)>smaL(20)){m|=16u;}}
+ if(c1<c2&&c2<c3){m|=32u;}
+ if(L>=30){let a=smaL(10);if(a>smaL(30)&&p>a){m|=64u;}}
+ if(L<8){o[k]=m;return;}
+ var e9:array<f32,64>;ema(9,&e9);
+ var e20:array<f32,64>;ema(20,&e20);
+ var at:array<f32,64>;atr(10,&at);
+ // 7 IFR barato
+ if(L>=16){var gg=0.0;var ll=0.0;var r:array<f32,64>;r[0]=50.0;let n=14.0;
+  for(var i=1;i<L;i++){let dd=C(i)-C(i-1);let u=max(dd,0.0);let w=max(-dd,0.0);if(i<=14){gg+=u/n;ll+=w/n;}else{gg=(gg*(n-1.0)+u)/n;ll=(ll*(n-1.0)+w)/n;}if(ll==0.0){r[i]=100.0;}else{r[i]=100.0-100.0/(1.0+gg/ll);}}
+  let mn=min(r[L-2],min(r[L-3],r[L-4]));if(mn<30.0&&r[L-1]>mn+3.0&&r[L-1]>r[L-2]){m|=1u<<7u;}}
+ // 8 Bollinger volta
+ if(L>=22){let lo2=sma(20,L-2)-2.0*sd(20,L-2);let lo3=sma(20,L-3)-2.0*sd(20,L-3);let lo1=sma(20,L-1)-2.0*sd(20,L-1);if((C(L-2)<lo2||C(L-3)<lo3)&&p>lo1&&p>C(L-2)){m|=1u<<8u;}}
+ // 9 Bollinger aperto
+ if(L>=36){var av=0.0;for(var i=L-16;i<L-1;i++){av+=4.0*sd(20,i)/sma(20,i);}av/=15.0;if(4.0*sd(20,L-2)/sma(20,L-2)<av*0.8&&p>sma(20,L-1)+2.0*sd(20,L-1)){m|=1u<<9u;}}
+ // 10 MACD
+ if(L>=35){var e12:array<f32,64>;ema(12,&e12);var e26:array<f32,64>;ema(26,&e26);var h:array<f32,64>;let kk=2.0/10.0;var gs=e12[25]-e26[25];h[0]=0.0;
+  for(var i=1;i<L-25;i++){let mv=e12[25+i]-e26[25+i];gs=mv*kk+gs*(1.0-kk);h[i]=mv-gs;}let Lg=L-25;
+  if(h[Lg-1]>0.0&&(h[Lg-2]<=0.0||h[Lg-3]<=0.0)&&h[Lg-1]>h[Lg-2]){m|=1u<<10u;}}
+ // 11 Setup 9.1
+ if(L>=12&&e9[L-4]<e9[L-5]&&e9[L-3]<e9[L-4]&&e9[L-2]>e9[L-3]&&p>Hh(L-2)){m|=1u<<11u;}
+ // 12 Setup 9.2
+ if(L>=14&&e9[L-2]>e9[L-6]&&e9[L-2]>e9[L-3]&&Lw(L-2)<=e9[L-2]*1.0008&&C(L-2)<C(L-3)&&p>Hh(L-2)){m|=1u<<12u;}
+ // 13 Médias 9 e 21
+ if(L>=25){var e21:array<f32,64>;ema(21,&e21);if(e9[L-1]>e21[L-1]&&(e9[L-2]<=e21[L-2]||e9[L-3]<=e21[L-3])){m|=1u<<13u;}}
+ // 14 Puxada na média
+ if(L>=26&&e20[L-2]>e20[L-7]*1.0005&&Lw(L-2)<=e20[L-2]*1.001&&C(L-2)>e20[L-2]&&p>Hh(L-2)){m|=1u<<14u;}
+ // 15 Preço médio do dia (VWAP da janela)
+ if(L>=20&&hv){var pv=0.0;var vs=0.0;var vw:array<f32,64>;for(var i=0;i<L;i++){let w=V(i);pv+=(Hh(i)+Lw(i)+C(i))/3.0*w;vs+=w;if(vs>0.0){vw[i]=pv/vs;}else{vw[i]=C(i);}}
+  if((C(L-2)<vw[L-2]||C(L-3)<vw[L-3])&&p>vw[L-1]*1.0005){m|=1u<<15u;}}
+ // 16 Estocástico
+ if(L>=20){let k1=stoch(14,L-1);let k2=stoch(14,L-2);let k3=stoch(14,L-3);let dd=(k1+k2+k3)/3.0;if(min(k2,k3)<20.0&&k1>20.0&&k1>dd){m|=1u<<16u;}}
+ // 17 Williams %R
+ if(L>=18){if(min(stoch(14,L-2),stoch(14,L-3))-100.0< -80.0&&stoch(14,L-1)-100.0> -80.0){m|=1u<<17u;}}
+ // 18 Vela de dentro
+ {let a=L-3;let b=L-2;if(Hh(b)<=Hh(a)&&Lw(b)>=Lw(a)&&(Hh(a)-Lw(a))>0.0&&p>Hh(b)){m|=1u<<18u;}}
+ // 19 Engolfo de alta
+ {let a=L-3;let b=L-2;if(!green(a)&&green(b)&&O(b)<=C(a)&&C(b)>=O(a)&&(C(b)-O(b))>(O(a)-C(a))&&p>C(b)){m|=1u<<19u;}}
+ // 20 Martelo
+ if(L>=9){let b=L-2;var body=abs(C(b)-O(b));if(body==0.0){body=1e-12;}let lo=min(O(b),C(b))-Lw(b);let up=Hh(b)-max(O(b),C(b));if(lo>=2.0*body&&up<=body&&C(b)<C(L-8)&&p>Hh(b)){m|=1u<<20u;}}
+ // 21 Três soldados
+ {var ok=true;for(var i=L-4;i<L-1;i++){if(!(green(i)&&(Hh(i)-C(i))<=(C(i)-O(i))*0.5)){ok=false;}}if(ok&&C(L-3)>C(L-4)&&C(L-2)>C(L-3)&&p>=C(L-2)){m|=1u<<21u;}}
+ // 22 Setup 123
+ if(L>=14){let w0=L-14;var i1=0;for(var i=0;i<9;i++){if(Lw(w0+i)<Lw(w0+i1)){i1=i;}}var i2=i1+1;for(var i=i1+1;i<12;i++){if(Hh(w0+i)>Hh(w0+i2)){i2=i;}}var i3=i2+1;
+  if(i3<13){for(var i=i2+1;i<13;i++){if(Lw(w0+i)<Lw(w0+i3)){i3=i;}}if(i2>i1&&i3>i2&&Lw(w0+i3)>Lw(w0+i1)&&C(L-2)<=Hh(w0+i2)&&p>Hh(w0+i2)){m|=1u<<22u;}}}
+ // 23 Heikin-Ashi
+ {var ho:array<f32,64>;var hc:array<f32,64>;var hl:array<f32,64>;for(var i=0;i<L;i++){hc[i]=(O(i)+Hh(i)+Lw(i)+C(i))/4.0;if(i==0){ho[i]=(O(i)+C(i))/2.0;}else{ho[i]=(ho[i-1]+hc[i-1])/2.0;}hl[i]=min(Lw(i),min(ho[i],hc[i]));}
+  let a=L-4;let b=L-3;let x=L-2;if(hc[a]<ho[a]&&hc[b]<ho[b]&&hc[x]>ho[x]&&hl[x]>=ho[x]*0.9999){m|=1u<<23u;}}
+ // 24 Supertrend
+ if(L>=15){var up=0.0;var dn=0.0;var t=1;var t1=1;var t2=1;var t3=1;for(var i=0;i<L;i++){let md=(Hh(i)+Lw(i))/2.0;let bu=md-3.0*at[i];let bd=md+3.0*at[i];
+   if(i>0&&C(i-1)>up){up=max(bu,up);}else{up=bu;}if(i>0&&C(i-1)<dn){dn=min(bd,dn);}else{dn=bd;}
+   if(i>0){if(t<0&&C(i)>dn){t=1;}else if(t>0&&C(i)<up){t=-1;}}t3=t2;t2=t1;t1=t;}
+  if(t1>0&&(t2<0||t3<0)){m|=1u<<24u;}}
+ // 25 SAR parabólico
+ if(L>=10){var upb=true;var sar=Lw(0);var ep=Hh(0);var af=0.02;var t1=1;var t2=1;var t3=1;
+  for(var i=1;i<L;i++){sar+=af*(ep-sar);if(upb){sar=min(sar,Lw(i-1));if(Lw(i)<sar){upb=false;sar=ep;ep=Lw(i);af=0.02;}else if(Hh(i)>ep){ep=Hh(i);af=min(0.2,af+0.02);}}
+   else{sar=max(sar,Hh(i-1));if(Hh(i)>sar){upb=true;sar=ep;ep=Hh(i);af=0.02;}else if(Lw(i)<ep){ep=Lw(i);af=min(0.2,af+0.02);}}
+   t3=t2;t2=t1;if(upb){t1=1;}else{t1=-1;}}
+  if(t1>0&&(t2<0||t3<0)){m|=1u<<25u;}}
+ // 26 Tendência forte (ADX)
+ if(L>=32){let n=14;let nf=14.0;var pdm=0.0;var mdm=0.0;var trs=0.0;var adx=0.0;var cnt=0;var zp=0.0;var zm=0.0;
+  for(var i=1;i<L;i++){let u=Hh(i)-Hh(i-1);let dw=Lw(i-1)-Lw(i);var P=0.0;if(u>dw&&u>0.0){P=u;}var Mi=0.0;if(dw>u&&dw>0.0){Mi=dw;}let tt=tr(i);
+   if(i<=n){pdm+=P;mdm+=Mi;trs+=tt;}else{pdm=pdm-pdm/nf+P;mdm=mdm-mdm/nf+Mi;trs=trs-trs/nf+tt;}
+   if(i>=n){let pd=pdm/trs*100.0;let md=mdm/trs*100.0;var sm=pd+md;if(sm==0.0){sm=1.0;}let x=abs(pd-md)/sm*100.0;
+    if(cnt<n){adx+=x/nf;}else{adx=(adx*(nf-1.0)+x)/nf;}cnt++;zp=pd;zm=md;}}
+  if(adx>25.0&&zp>zm&&C(L-2)<=e9[L-2]*1.001&&p>e9[L-1]){m|=1u<<26u;}}
+ // 27 Canal de Keltner
+ if(L>=25&&C(L-2)<=e20[L-2]+2.0*at[L-2]&&p>e20[L-1]+2.0*at[L-1]){m|=1u<<27u;}
+ // 28 Tartarugas
+ if(L>=22){var h=-1e30;for(var i=L-21;i<L-1;i++){h=max(h,Hh(i));}if(p>h){m|=1u<<28u;}}
+ // 29 Volume forte
+ if(L>=22&&hv){var a=0.0;for(var i=L-22;i<L-2;i++){a+=V(i);}a/=20.0;let f1=V(L-1)>3.0*a&&green(L-1);let f2=V(L-2)>3.0*a&&green(L-2);if((f1||f2)&&a>0.0&&p>Hh(L-3)){m|=1u<<29u;}}
+ // 30 Faixa lateral
+ if(L>=32){var h=-1e30;var l=1e30;for(var i=L-31;i<L-1;i++){h=max(h,Hh(i));l=min(l,Lw(i));}let rg=(h-l)/l;let fl=abs(e20[L-1]/e20[L-11]-1.0);
+  if(rg>0.005&&rg<0.03&&fl<rg*0.25&&p<=l+(h-l)*0.15&&p>Lw(L-2)){m|=1u<<30u;}}
+ o[k]=m;}
+`;
+const RWG_EX=`// saídas dos robôs: 1 linha por robô. entrada: [moeda, preço de entrada, alvo%, stop%, tempo comprado, tempo máximo, valor, taxa de compra]
+@group(0) @binding(0) var<storage,read> rq:array<f32>;
+@group(0) @binding(1) var<storage,read_write> ro:array<f32>;
+@group(0) @binding(2) var<storage,read> px:array<f32>;
+@compute @workgroup_size(64) fn exits(@builtin(global_invocation_id) g:vec3u){
+ let k=g.x;if(k*2u>=arrayLength(&ro)){return;}let b=k*8u;let ci=i32(rq[b]);
+ if(ci<0){ro[k*2u]=0.0;ro[k*2u+1u]=0.0;return;}
+ let r=px[u32(ci)]/rq[b+1u]-1.0;var cl=0.0;
+ if(r>=rq[b+2u]||r<=-rq[b+3u]||rq[b+4u]>=rq[b+5u]){cl=1.0;}
+ ro[k*2u]=cl;ro[k*2u+1u]=rq[b+6u]*r-rq[b+7u]-rq[b+6u]*(1.0+r)*0.001;}
+`;
+const RG={ok:false,busy:false,runs:0,ms:0,cpu:0,err:''},RSIG={},RCPU={};
+function rgInit(){if(RG.ok||RG.tried||!ENG.ok||!ENG.dev)return;RG.tried=true;
+ try{const dev=ENG.dev;RG.ps=dev.createComputePipeline({layout:'auto',compute:{module:dev.createShaderModule({code:RWG_SIG}),entryPoint:'main'}});
+  RG.px=dev.createComputePipeline({layout:'auto',compute:{module:dev.createShaderModule({code:RWG_EX}),entryPoint:'exits'}});RG.ok=true}catch(e){RG.err=String(e&&e.message||e)}}
+function rgBuf(k,size,usage){if(RG[k]&&RG[k].size>=size)return RG[k];if(RG[k])RG[k].destroy();RG[k]=ENG.dev.createBuffer({size:Math.ceil(size/256)*256,usage});RG[k+'v']=(RG[k+'v']||0)+1;return RG[k]}
+async function rgRun(){rgInit();if(!RG.ok||RG.busy||!ENG.ok)return;RG.busy=true;const t0=performance.now();
+ try{const dev=ENG.dev,SU=GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST,SO=GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC,RD=GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST;
+  const syms=Object.keys(M).filter(k=>M[k].candles&&M[k].candles.length&&M[k].price>0),n=syms.length;if(!n)return;const si={};syms.forEach((k,i)=>si[k]=i);
+  const d=new Float32Array(n*324);syms.forEach((k,i)=>{const m=M[k],cs=m.candles.slice(-64),b=i*324,p=m.price;let mv=0;cs.forEach(c=>mv+=c.v||0);mv=mv/cs.length||1;d[b]=cs.length;d[b+1]=cs.some(c=>c.v>0)?1:0;
+   cs.forEach((c,j)=>{const q=b+4+j*5;d[q]=c.o/p;d[q+1]=c.h/p;d[q+2]=c.l/p;d[q+3]=c.c/p;d[q+4]=(c.v||0)/mv})});
+  const rs=ROBS,nr=rs.length,rq=new Float32Array(nr*8),pids=[];rs.forEach((r,i)=>{const b=i*8,p=r.pos;pids.push(p?p.id:0);if(!p||si[p.sym]==null){rq[b]=-1;return}rq[b]=si[p.sym];rq[b+1]=p.entry;rq[b+2]=ARMS.take[r.ti]/100;rq[b+3]=ARMS.stop[r.si]/100;rq[b+4]=T-p.t0;rq[b+5]=p.hold;rq[b+6]=p.amt;rq[b+7]=p.f});
+  const px=new Float32Array(n);syms.forEach((k,i)=>px[i]=M[k].price);
+  const bd=rgBuf('bd',d.byteLength,SU),bo=rgBuf('bo',n*4,SO),br=rgBuf('br',n*4,RD),bq=rgBuf('bq',rq.byteLength,SU),bx=rgBuf('bx',nr*8,SO),bxr=rgBuf('bxr',nr*8,RD),bp=rgBuf('bp',px.byteLength,SU);
+  // a saída é lida pelo tamanho do buffer: reescreve com o tamanho certo
+  const key=[n,nr,RG.bdv,RG.bov,RG.bqv,RG.bxv,RG.bpv].join();if(RG.key!==key){RG.key=key;
+   RG.g1=dev.createBindGroup({layout:RG.ps.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:bd,size:d.byteLength}},{binding:1,resource:{buffer:bo,size:n*4}}]});
+   RG.g2=dev.createBindGroup({layout:RG.px.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:bq,size:rq.byteLength}},{binding:1,resource:{buffer:bx,size:nr*8}},{binding:2,resource:{buffer:bp,size:px.byteLength}}]})}
+  dev.queue.writeBuffer(bd,0,d);dev.queue.writeBuffer(bq,0,rq);dev.queue.writeBuffer(bp,0,px);
+  const enc=dev.createCommandEncoder(),ps=enc.beginComputePass();ps.setPipeline(RG.ps);ps.setBindGroup(0,RG.g1);ps.dispatchWorkgroups(Math.ceil(n/32));ps.setPipeline(RG.px);ps.setBindGroup(0,RG.g2);ps.dispatchWorkgroups(Math.ceil(nr/64));ps.end();
+  enc.copyBufferToBuffer(bo,0,br,0,n*4);enc.copyBufferToBuffer(bx,0,bxr,0,nr*8);dev.queue.submit([enc.finish()]);
+  await Promise.all([br.mapAsync(GPUMapMode.READ,0,n*4),bxr.mapAsync(GPUMapMode.READ,0,nr*8)]);
+  const mk=new Uint32Array(br.getMappedRange(0,n*4).slice(0)),xo=new Float32Array(bxr.getMappedRange(0,nr*8).slice(0));br.unmap();bxr.unmap();
+  const now=performance.now();syms.forEach((k,i)=>RSIG[k]={m:mk[i],t:now});rs.forEach((r,i)=>{if(pids[i])r.gx={pid:pids[i],cl:xo[i*2]>.5,res:xo[i*2+1],t:now}});RG.runs++;RG.ms+=now-t0;
+ }catch(e){RG.ok=false;RG.err=String(e&&e.message||e)}
+ finally{RG.busy=false}}
+setInterval(rgRun,500);
+// processador (sem placa): mesmo cálculo, uma vez por moeda a cada 0,5 s
+function cpuMask(sym){const m=M[sym],c=RCPU[sym];if(c&&performance.now()-c.t<500)return c.m;const cs=m.candles.slice(-64),p=m.price,cl=cs.map(x=>x.c),L=cl.length;let k=0;
+ STR.forEach((s,i)=>{let ok=false;try{if(STRX[s.n])ok=L>=8&&!!STRX[s.n](cs,p);else ok=L>=6&&sig7(s.n,cl,p)}catch(x){}if(ok)k|=1<<i});RG.cpu++;RCPU[sym]={m:k>>>0,t:performance.now()};return k>>>0}
+const SIDX={};STR.forEach((s,i)=>SIDX[s.n]=i);
+function robSig(s,sym){const g=RSIG[sym],b=1<<SIDX[s.n];if(RG.ok&&g&&performance.now()-g.t<2000)return !!(g.m&b);return !!(cpuMask(sym)&b)}
+const RB=100,RMIN=10,NR=30,RVAR=[[1,1],[0,0],[2,2],[3,3]],ROBS=[],RPERF={ms:0,n:0,dms:0,dn:0};
 const robName=r=>`robô ${r.j+1} do ${r.e.p.name}`;
 function robNewQ(){return {n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0}}
-function robPickStrat(r){const busy=new Set(ROBS.filter(x=>x!==r&&x.s).map(x=>x.s.n)),no=s=>s.rno&&s.rno.length,ok=s=>s.rok&&s.rok.length,
+function robPickStrat(r){const busy=new Set(ROBS.filter(x=>x!==r&&x.s&&x.si===r.si&&x.ti===r.ti).map(x=>x.s.n)),no=s=>s.rno&&s.rno.length,ok=s=>s.rok&&s.rok.length,
  fresh=STR.filter(s=>!no(s)&&!ok(s)&&!busy.has(s.n)&&!r.tried.has(s.n));if(fresh.length)return fresh[0];
  const left=STR.filter(s=>!r.tried.has(s.n)&&!busy.has(s.n));if(left.length)return left.sort((a,b)=>(a.rt||0)-(b.rt||0))[0];
  r.tried.clear();r.si=(r.si+1)%ARMS.stop.length;r.ti=(r.ti+3)%ARMS.take.length;return STR.slice().sort((a,b)=>(b.rpnl||0)-(a.rpnl||0))[0]}
 function robInit(){ROBS.length=0;STR.forEach(s=>{s.rok=[];s.rno=[];s.rt=0;s.rpnl=0});
- traders.forEach((e,i)=>{for(let j=0;j<10;j++){const g=i*10+j,r={e,j,g,s:null,si:g%ARMS.stop.length,ti:(g>>2)%ARMS.take.length,bal:RB,n:0,w:0,net:0,q:robNewQ(),pos:null,wait:1+g*.15,k:j,tried:new Set(),blk:{},lz:{},hist:[],cool:0,ph:Math.random()*6};
-  r.s=g<STR.length?STR[g]:robPickStrat(r);r.tried.add(r.s.n);ROBS.push(r)}})}
-function robRes(r){let v=r.bal-RB;if(r.pos){const m=M[r.pos.sym];if(m&&m.price)v+=r.pos.amt*(m.price/r.pos.entry-1)-r.pos.f-r.pos.amt*FEE}return v}
+ traders.forEach((e,i)=>{for(let j=0;j<NR;j++){const g=i*NR+j,vv=RVAR[Math.floor(g/STR.length)%RVAR.length],r={e,j,g,s:null,si:vv[0],ti:vv[1],bal:RB,n:0,w:0,net:0,q:robNewQ(),pos:null,wait:1+(g%40)*.15,k:j,tried:new Set(),blk:{},lz:{},hist:[],cool:0,ph:Math.random()*6};
+  r.s=STR[g%STR.length];r.tried.add(r.s.n);ROBS.push(r)}})}
+function robRes(r){let v=r.bal-RB;if(r.pos&&RG.ok&&r.gx&&r.gx.pid===r.pos.id&&performance.now()-r.gx.t<1500)return v+r.gx.res;if(r.pos){const m=M[r.pos.sym];if(m&&m.price)v+=r.pos.amt*(m.price/r.pos.entry-1)-r.pos.f-r.pos.amt*FEE}return v}
 function robReject(r,why){const s=r.s,tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rno.includes(tag))s.rno.push(tag);if(!s.no.includes(tag))s.no.push(tag);
  const nx=robPickStrat(r);r.s=nx;r.tried.add(nx.n);r.q=robNewQ();r.bal=RB;r.hist=[];r.lz={};r.blk={};renderStr()}
 function robClose(r,ret){const p=r.pos,f2=p.amt*(1+ret)*FEE,v=p.amt*ret-p.f-f2;r.pos=null;r.bal+=v;r.n++;r.net+=v;if(v>0)r.w++;r.hist.push(v);if(r.hist.length>6)r.hist.shift();
@@ -1175,22 +1324,24 @@ function robClose(r,ret){const p=r.pos,f2=p.amt*(1+ret)*FEE,v=p.amt*ret-p.f-f2;r
    lastEvt=`${hm()} ${r.e.p.name}: o robô ${r.j+1} aprovou ${s.n} (teste e validação no lucro). ${r.e.p.name} vai passar para a equipe.`;flash(r.e.pan);renderStr();evt('robo',r.e,{s:s.n,j:r.j+1,n:q.n+q.vn,res:brl(r.bal-RB)})}else robReject(r,'validação no negativo')}}
  else if(q.phase==='aprovada'){q.rn++;q.rnet+=v;if(q.rn>=RMIN){if(q.rnet<0)robReject(r,'piorou depois de aprovada');else{q.rn=0;q.rnet=0}}}}
 function robStep(r,dt){
- if(r.pos){const m=M[r.pos.sym];if(!m||!m.price)return;const ret=m.price/r.pos.entry-1;
-  if(T-r.pos.t0>=r.pos.hold||ret>=ARMS.take[r.ti]/100||ret<=-ARMS.stop[r.si]/100)robClose(r,ret);return}
+ if(r.pos){const m=M[r.pos.sym];if(!m||!m.price)return;const ret=m.price/r.pos.entry-1,gx=r.gx,gpu=RG.ok&&gx&&gx.pid===r.pos.id&&performance.now()-gx.t<1500;
+  if(gpu?gx.cl:(T-r.pos.t0>=r.pos.hold||ret>=ARMS.take[r.ti]/100||ret<=-ARMS.stop[r.si]/100))robClose(r,ret);return}
  if(waiting||paused||dayStop||r.cool>Date.now())return;r.wait-=dt;if(r.wait>0)return;r.wait=1.5+Math.random();
  const coins=r.e.coins,sym=coins[r.k++%coins.length],m=M[sym];if(!m||!m.candles||m.candles.length<8||!m.price)return;
  if((r.blk[sym]||0)>Date.now()||volOf(sym)<2*FEE)return;
  const cs=m.candles,lc=cs[cs.length-1],c15=cs[Math.max(0,cs.length-16)];if(lc&&c15&&(lc.c/c15.o-1)*100>3||(m.ch||0)>25)return;
- if(!signal(r.s.n,m))return;
+ if(!robSig(r.s,sym))return;
  const fr=r.q.phase==='aprovada'?.5:r.q.phase==='validação'?.25:.1,amt=r.bal*fr;
- r.pos={sym,entry:m.price,t0:T,amt,f:amt*FEE,hold:60+Math.random()*240}}
+ r.pos={id:++RPID,sym,entry:m.price,t0:T,amt,f:amt*FEE,hold:60+Math.random()*240}}
+let RPID=0;
 let robAcc=0;
 function robTick(dt){robAcc+=dt;if(robAcc<.5)return;const d=robAcc;robAcc=0;const t0=performance.now();ROBS.forEach(r=>{try{robStep(r,d)}catch(x){}});RPERF.ms+=performance.now()-t0;RPERF.n++}
 // desenho: 3 figurinhas prontas (verde, vermelho, branco), copiadas 40 vezes por quadro
 const RSPR=(()=>{const mkS=(body,dark,eye)=>{const c=document.createElement('canvas');c.width=9;c.height=11;const g=c.getContext('2d'),R=(x,y,w,h,k)=>{g.fillStyle=k;g.fillRect(x,y,w,h)};
  R(4,0,1,2,'#3a3f4a');R(3,0,3,1,dark);R(1,2,7,5,body);R(1,6,7,1,dark);R(2,3,2,2,eye);R(5,3,2,2,eye);R(0,3,1,3,dark);R(8,3,1,3,dark);R(2,7,5,3,body);R(2,9,5,1,dark);R(3,8,3,1,dark);R(2,10,2,1,'#2a2e36');R(5,10,2,1,'#2a2e36');return c};
  return {up:mkS('#4fd16b','#2a8f43','#0f3d1c'),dn:mkS('#ef5b5b','#a83232','#4a0f0f'),z:mkS('#f2f2f2','#a9aeb8','#2b2f3a')}})();
-function robPos(r){const {sx,sy}=tslot(r.e.p);return {x:sx+8+r.j*13,y:sy+114}}
+const RPIT=Math.max(8,Math.min(13,Math.floor((HW-14)/NR)));
+function robPos(r){const {sx,sy}=tslot(r.e.p);return {x:sx+8+r.j*RPIT,y:sy+114}}
 function drawRobots(){const t0=performance.now();ROBS.forEach(r=>{const v=robRes(r),k=v>.005?'up':v<-.005?'dn':'z',{x,y}=robPos(r);
  P(x,y+11,9,1,'rgba(0,0,0,.18)');ctx.drawImage(RSPR[k],x,y);if(r.pos&&!RM&&Math.floor(T*2+r.ph)%2)P(x+4,y,1,1,'#ffd766')});RPERF.dms+=performance.now()-t0;RPERF.dn++}
 // dica ao passar o mouse
@@ -1198,7 +1349,7 @@ const rtip=mk('rtip',null,null);rtip.style.display='none';
 stage.addEventListener('mousemove',ev=>{const b=cv.getBoundingClientRect(),x=(ev.clientX-b.left)/b.width*W,y=(ev.clientY-b.top)/b.height*H;
  const r=ROBS.find(r=>{const p=robPos(r);return x>=p.x-1&&x<=p.x+10&&y>=p.y-1&&y<=p.y+12});if(!r){rtip.style.display='none';return}
  const v=robRes(r),q=r.q,ph=q.phase==='teste'?`teste ${q.n}/${RMIN}`:q.phase==='validação'?`validação ${q.vn}/${RMIN}`:'aprovada ✓';
- rtip.textContent=`${r.e.p.name} · robô ${r.j+1}\n${r.s.n} (${ph})\n${r.pos?'comprado em '+r.pos.sym:'esperando sinal'} · ${r.n} operações\nResultado: ${brl(v)} de R$ 100 de teste`;
+ rtip.textContent=`${r.e.p.name} · robô ${r.j+1}\n${r.s.n} (${ph})\nVende se cair ${fmt(ARMS.stop[r.si],1)}% ou subir ${fmt(ARMS.take[r.ti],1)}%\n${r.pos?'comprado em '+r.pos.sym:'esperando sinal'} · ${r.n} operações\nResultado: ${brl(v)} de R$ 100 de teste`;
  const p=robPos(r);rtip.style.left=pct(p.x+4);rtip.style.top=pcy(p.y-2);rtip.style.display=''});
 stage.addEventListener('mouseleave',()=>rtip.style.display='none');
 function robSave(){try{localStorage.setItem('mesa-rob',JSON.stringify({v:1,r:ROBS.map(r=>({s:r.s.n,si:r.si,ti:r.ti,bal:r.bal,n:r.n,w:r.w,net:r.net,q:r.q,tried:[...r.tried],hist:r.hist})),s:STR.map(s=>({n:s.n,rok:s.rok,rno:s.rno,rt:s.rt,rpnl:s.rpnl}))}))}catch(x){}}
@@ -1207,7 +1358,7 @@ function robLoad(){try{const st=JSON.parse(localStorage.getItem('mesa-rob')||'nu
  st.r.forEach((o,i)=>{const r=ROBS[i],s=STR.find(y=>y.n===o.s);if(!s)return;Object.assign(r,{s,si:o.si,ti:o.ti,bal:o.bal,n:o.n,w:o.w,net:o.net,q:o.q||robNewQ(),tried:new Set(o.tried||[s.n]),hist:o.hist||[]})})}catch(x){}}
 robInit();robLoad();setInterval(robSave,20000);addEventListener('pagehide',robSave);addEventListener('beforeunload',robSave);
 document.getElementById('b-reset').addEventListener('click',()=>{try{localStorage.removeItem('mesa-rob')}catch(x){}robInit()});
-self.__rob={ROBS,RPERF};
+self.__rob={ROBS,RPERF,RG,RSIG,cpuMask,M:()=>M};
 // ---------- conta Demo da Binance: ordens de verdade na conta de teste ----------
 var LOWV=0,LOWW=0;var DM={on:false,base:null,rate:0,usdt:0,usdc:0,info:{},err:'',bnb:0};
 async function signed(method,path,params){
