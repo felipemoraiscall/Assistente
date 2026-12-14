@@ -64,6 +64,7 @@ jobs:
       - name: Placas e navegador (Windows de verdade)
         working-directory: app
         run: |
+          python -c "import proxy, json; print(json.dumps(proxy.diag(), indent=1, ensure_ascii=False))"
           python -c "import gpu, escritorio, json; s = gpu.list_adapters(include_software=True); print(json.dumps(s, indent=1)); assert s, 'DXGI não listou nada'; a = gpu.list_adapters(); b = escritorio.find_browser(); print('navegador:', b); assert b; print(escritorio.app_command(b, 'file:///x.html', 'auto', a))"
 
   installers:

@@ -168,6 +168,23 @@ def test_ponte_api():
         with urllib.request.urlopen(base + "/api/binance/demo/api/v3/account?x=1") as r:  # apelido da v17
             r.read()
         assert seen["path"] == "/api/v3/account?x=1"
+        proxy.TARGETS["binance-testnet"] = proxy.TARGETS["binance-demo"]
+        with urllib.request.urlopen(base + "/api/binance/testnet/api/v3/time") as r:
+            r.read()
+        assert seen["path"] == "/api/v3/time"
+        for k in list(proxy.TARGETS):
+            if k != "binance-demo":
+                proxy.TARGETS[k] = "http://127.0.0.1:9"  # porta fechada
+        with urllib.request.urlopen(base + "/api/diag") as r:
+            d = json.loads(r.read())
+        assert d["binance-demo"]["ok"] is True and d["ollama"]["ok"] is False and "erro" in d["ollama"]
+        try:
+            urllib.request.urlopen(base + "/api/binance/live/api/v3/time")
+            assert False
+        except urllib.error.HTTPError as e:
+            assert e.code == 502 and "127.0.0.1:9" in json.loads(e.read())["error"]
+        proxy.TARGETS.update(old)
+        proxy.TARGETS["binance-demo"] = f"http://127.0.0.1:{fake.server_address[1]}"
         req = urllib.request.Request(base + "/api/binance-demo/api/v3/order", data=b"a=1", method="POST")
         urllib.request.urlopen(req).read()
         assert seen["method"] == "POST" and seen["body"] == b"a=1"
