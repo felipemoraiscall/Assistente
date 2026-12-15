@@ -164,6 +164,13 @@ h1 .ver{font:700 14px 'Pixelify Sans',monospace;color:#1b120d;background:#f0b90b
 <ol id="i-list"></ol>
 <div class="row"><button id="i-close" type="button">Fechar</button></div>
 </div></div>
+<div class="modal" id="modal6" role="dialog" aria-modal="true" aria-labelledby="e-t"><div class="mbox strs">
+<h3 id="e-t">Evolução dia a dia</h3>
+<p id="e-sum"></p>
+<ol id="e-list"></ol>
+<p class="mut">Traders = dinheiro liberado (Demo ou simulado). Robôs = R$ 100 de mentira cada. Acerto = operações no lucro já com taxa. Régua desde a v31: aprovar só com 30 operações de teste + 30 de validação no lucro.</p>
+<div class="row"><button id="e-close" type="button">Fechar</button></div>
+</div></div>
 <div class="modal" id="modal5" role="dialog" aria-modal="true" aria-labelledby="s-t"><div class="mbox strs">
 <h3 id="s-t">Lista de estratégias da Bia</h3>
 <p id="s-sum">A Bia pesquisou o que cursos e sites de trading ensinam e passa uma de cada vez para os traders. Cada uma é testada pelo método da mesa (teste e depois validação, já com a taxa). Reprovada não volta para quem reprovou.</p>
@@ -442,7 +449,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='30.1';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='31';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -461,7 +468,9 @@ function bestI(L,k){const a=L[k];let b=-1,bv=-1e9;a.n.forEach((n,i)=>{if(n){cons
 const pctS=v=>fmt(v,v<1?1:1).replace(',0','')+'%';
 let CFG={...DEF};try{const sv=JSON.parse(localStorage.getItem('mesa-cfg')||'null');if(sv){CFG={...DEF,...sv};if(sv.cap&&!sv.lim)CFG.lim=sv.cap*traders.length;delete CFG.cap}}catch(e){}
 if(CFG.agr===undefined)CFG.agr=true;if(CFG.meta===undefined){CFG.meta=30;try{localStorage.setItem('mesa-cfg',JSON.stringify(CFG))}catch(e){}}if(CFG.rec===undefined)CFG.rec=true;
-const REC={n:0,v:0,max:0};const volOf=sym=>{const c=M[sym]&&M[sym].candles;if(!c||c.length<5)return 0;const z=c.slice(-10);return z.reduce((s,x)=>s+(x.h-x.l)/x.c,0)/z.length};const mom=sym=>{const c=M[sym]&&M[sym].candles;if(!c||c.length<6)return 0;return c[c.length-1].c/c[c.length-6].c-1};
+const REC={n:0,v:0,max:0};const EDGE=3,HMAX=20;// v31: o movimento esperado no tempo segurado precisa ser 3x a taxa de ida e volta (0,2%)
+function needHold(sym){const v=volOf(sym);if(!(v>0))return null;const m=Math.pow(EDGE*2*FEE/v,2);return m<=HMAX?Math.max(3,m)*60:null}
+const volOf=sym=>{const c=M[sym]&&M[sym].candles;if(!c||c.length<5)return 0;const z=c.slice(-10);return z.reduce((s,x)=>s+(x.h-x.l)/x.c,0)/z.length};const mom=sym=>{const c=M[sym]&&M[sym].candles;if(!c||c.length<6)return 0;return c[c.length-1].c/c[c.length-6].c-1};
 let STAKE=CFG.lim/traders.length,paused=false,waiting=true,dayStop=false;
 function saveCfg(){try{localStorage.setItem('mesa-cfg',JSON.stringify(CFG))}catch(e){}}
 // --- simulado ---
@@ -605,7 +614,7 @@ function engStatus(){const el=document.getElementById('engst');if(!el)return;
  else if(ENG.ok){el.textContent='Placa: '+ENG.name;el.className='eng ok';el.title='Na placa de vídeo: desenho, sinais das 31 estratégias (por moeda) e checagem das saídas dos robôs. '+ENG.name}
  else if(ENG.fb){el.textContent='⚠ Processador';el.className='eng fb';el.title='Seu navegador ou placa não aceitou o cálculo na placa de vídeo. Os traders continuam no processador.'}
  else{el.textContent='Ligando placa…';el.className='eng'}}
-let MIN=CFG.agr?10:20,DD=CFG.agr?.08:.03;const newQ=()=>({n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0});
+let MIN=30,DD=CFG.agr?.08:.03;const newQ=()=>({n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0});
 traders.forEach((e,i)=>{e.lh=newHH().h;e.ld=newHH().d;e.q=newQ();e.rec={};e.L=newLearn();e.coins=[...e.p.coins];e.cp={};e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.tried=new Set();e.wait=1+i;e.k=i;e.pos=null;e.stopped=false;e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.last=null});
 let swaps=0,passes=0,approved=0,rejected=0,lastEvt='Nada ainda. A Bia está olhando o mercado.';
 function stepTrader(e,dt){
@@ -618,32 +627,48 @@ function stepTrader(e,dt){
  const m=M[sym];if(!m||!m.candles.length){e.why='sem preço de '+sym;e.wait=2;return}
  {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<(adoptedHour(e)?-.3:-.6))||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid&&!CFG.agr){e.why='evitando este horário (costuma dar prejuízo)';e.wait=20;return}}
  maybeTest(e);
- const cs=m.candles,lc=cs[cs.length-1],pc=cs[cs.length-2],vol=volOf(sym),need=2*FEE/2,weak=CFG.agr&&lc&&pc&&lc.c>lc.o&&lc.c>pc.c&&vol>=need;
- if(CFG.agr&&vol<need){e.why=`${sym} mexe pouco (${fmt(vol*100,2)}%/min; precisa de ${fmt(need*100,1)}%/min para vencer a taxa)`;e.wait=.7;return}
+ const cs=m.candles,lc=cs[cs.length-1],pc=cs[cs.length-2],vol=volOf(sym),nh=needHold(sym),weak=CFG.agr&&lc&&pc&&lc.c>lc.o&&lc.c>pc.c&&nh!=null;
+ if(nh==null){e.why=`${sym} mexe pouco (${fmt(vol*100,2)}%/min): levaria mais de ${HMAX} min para pagar ${EDGE}x a taxa`;e.wait=CFG.agr?.7:3;return}
  {const bl=(e.blk||{})[sym];if(bl>Date.now()){e.why=`não entra mais em ${sym} até ${new Date(bl).toTimeString().slice(0,5)} (perdeu 2 vezes nela)`;e.wait=1;return}
   const c15=cs.length>=16?cs[cs.length-16]:null,up15=c15?(lc.c/c15.c-1)*100:0;if(up15>3||(m.ch||0)>25){e.why=`${sym} já disparou (${up15>3?'+'+fmt(up15,1)+'% em 15 min':'+'+fmt(m.ch,0)+'% no dia'}): não vai correr atrás`;e.wait=1;return}}
- if(signal(e.s.n,m)||weak){e.lastBuy=Date.now();const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=recAmt(e,zi),f=amt*FEE,hold=CFG.agr?120+Math.random()*240:e.s.n==='Scalping'?10+Math.random()*6:25+Math.random()*35;
+ if(signal(e.s.n,m)||weak){e.lastBuy=Date.now();const si=choose2(e,'stop'),ti=choose2(e,'take'),zi=choose2(e,'size'),amt=recAmt(e,zi),f=amt*FEE,hold=Math.min(HMAX*60*1.25,nh*(1+Math.random()*.5));
   if(DM.on){e.rkNext=CFG.rec?Math.min(1,e.rs||0):0;demoBuy(e,sym,m,si,ti,zi,amt,hold);e.wait=3;return}
   e.pos={sym,entry:m.price,t0:T,amt,f,si,ti,zi,hold,rk:CFG.rec?Math.min(1,e.rs||0):0};e.fees+=f;e.act=`Comprou ${sym}`}
  else{e.why=`esperando sinal (${e.s.n}) · olhou ${sym}`;e.wait=CFG.agr?.7:3+Math.random()*2}}
 function recAmt(e,zi){const ph=e.q&&e.q.phase,full=CFG.agr?.5:ARMS.size[zi],fr=ph==='aprovada'?full:ph==='validação'?Math.min(full,.25):Math.min(full,.1),base=Math.max(e.bal*fr,Math.min(e.bal*.95,35));const k=CFG.rec?Math.min(1,e.rs||0):0;if(!k)return base;
  return Math.max(base,Math.min(base*2,e.bal*.95))}
+// v31: quadro de evolução (um registro por dia, horário de Brasília)
+const dayKey=()=>new Date(Date.now()-3*36e5).toISOString().slice(0,10);let DAY={d:null,t0:null,pk:0,pf:0},EVO={};
+try{const z=JSON.parse(localStorage.getItem('mesa-evo')||'null');if(z&&z.v===1){DAY=Object.assign(DAY,z.day||{});EVO=z.evo||{}}}catch(x){}
+function evoSave(){try{const ks=Object.keys(EVO).sort();ks.slice(0,-30).forEach(k=>delete EVO[k]);localStorage.setItem('mesa-evo',JSON.stringify({v:1,day:DAY,evo:EVO}))}catch(x){}}
+function evoDay(){const k=dayKey();return EVO[k]=EVO[k]||{n:0,w:0,res:0,fee:0,rn:0,rw:0,rres:0,ap:0,rp:0,rap:0,rrp:0}}
+function evoAdd(f,v){const d=evoDay();d[f]=(d[f]||0)+v}
+function dayRoll(){const k=dayKey();if(DAY.d===k)return;const first=DAY.d==null;DAY.d=k;DAY.t0=traders.reduce((s,x)=>s+x.bal+x.saved,0);DAY.pk=0;DAY.pf=0;
+ const back=[];traders.forEach(e=>{e.d0=e.bal+e.saved;if(e.pstop){e.pstop=0;e.stopped=false;e.plate.textContent=plateTx(e);back.push(e.p.name)}});
+ if(DAY.stop||dayStop){DAY.stop=0;dayStop=false;back.push('a mesa')}evoDay();evoSave();if(!first&&back.length){lastEvt=`${hm()} Dia novo: ${back.join(', ')} voltou a operar. Proteção conta de novo a partir de agora.`;flash(rp)}}
+function dayRestart(){traders.forEach(e=>{e.pstop=0});DAY.stop=0;DAY.d=null;dayRoll()}
 function close(e,r,vx){
  const p=e.pos,f2=vx?vx.fee2:p.amt*(1+r)*FEE,v=vx?vx.v:p.amt*r-p.f-f2;e.fees+=f2;
- TL.unshift({t:hm(),who:e.p.name,sym:p.sym,v,fee:p.f+f2,demo:!!vx});if(TL.length>30)TL.pop();SYMR[p.sym]=(SYMR[p.sym]||0)+v;e.pos=null;e.wait=CFG.agr?.5:2+Math.random()*3;
+ TL.unshift({t:hm(),who:e.p.name,sym:p.sym,v,fee:p.f+f2,demo:!!vx});evoAdd('n',1);evoAdd('res',v);evoAdd('fee',p.f+f2);if(v>0)evoAdd('w',1);if(TL.length>30)TL.pop();SYMR[p.sym]=(SYMR[p.sym]||0)+v;e.pos=null;e.wait=CFG.agr?.5:2+Math.random()*3;
  const s=e.s;e.bal+=v;if(e.bal>STAKE){e.saved+=e.bal-STAKE;e.bal=STAKE}e.sp+=v;e.n++;if(v>0){e.w++;e.gain+=v}else e.loss-=v;s.pnl+=v;s.tr++;if(v>0)s.w++;
  (e.cp[p.sym]=e.cp[p.sym]||{p:0,n:0});e.cp[p.sym].p+=v;e.cp[p.sym].n++;e.last={v,sym:p.sym};
  {const k=p.rk||0;if(k){REC.n++;REC.v+=v}e.rs=v<0?Math.min(3,(e.rs||0)+1):0}e.hist.push(v);if(e.hist.length>18)e.hist.shift();floatPnl(e,v,p.sym);ideaTrack(e,v);goals(e);if(v<=-STAKE*.01)evt('perda',e,{txt:`acabou de perder ${brl(v)} numa operação de ${p.sym}`});else if(e.hist.length>=3&&e.hist.slice(-3).every(x=>x<0))evt('perda',e,{txt:`perdeu as últimas 3 operações (${e.hist.slice(-3).map(x=>brl(x)).join(', ')})`});
  {const {h,d}=brT(Date.now()),r2=v/p.amt*100;e.lh[h].s+=r2;e.lh[h].n++;e.ld[d].s+=r2;e.ld[d].n++}
  {const L=e.L,ret=v/p.amt*100;L.stop.s[p.si]+=ret;L.stop.n[p.si]++;L.take.s[p.ti]+=ret;L.take.n[p.ti]++;L.size.s[p.zi]+=v;L.size.n[p.zi]++;L.tot++;}
- if(!e.stopped&&e.bal<=STAKE*(1-PROT_T)){e.stopped=true;lastEvt=`${hm()} Proteção: ${e.p.name} parou depois de perder 20% do que recebeu.`;e.plate.textContent='Parado';flash(e.pan)}
- const tot=traders.reduce((a,x)=>a+x.bal,0);if(!dayStop&&tot<=traders.length*STAKE*(1-PROT_D)){dayStop=true;lastEvt=`${hm()} Proteção: a mesa perdeu 15% do total e parou por hoje.`;flash(rp)}
+ if(!e.stopped&&e.bal+e.saved<=(e.d0==null?STAKE:e.d0)-STAKE*PROT_T){e.stopped=true;e.pstop=1;lastEvt=`${hm()} Proteção: ${e.p.name} parou depois de perder 20% hoje. Volta amanhã.`;e.plate.textContent='Parado';flash(e.pan)}
+ const tot=traders.reduce((a,x)=>a+x.bal+x.saved,0);if(!dayStop&&tot<=(DAY.t0==null?traders.length*STAKE:DAY.t0)-traders.length*STAKE*PROT_D){dayStop=true;DAY.stop=1;lastEvt=`${hm()} Proteção: a mesa perdeu 15% hoje e parou até amanhã.`;flash(rp)}
  {e.lz=e.lz||{};e.blk=e.blk||{};if(v<0){e.lz[p.sym]=(e.lz[p.sym]||0)+1;if(e.lz[p.sym]>=2){e.blk[p.sym]=Date.now()+30*60000;e.lz[p.sym]=0;lastEvt=`${hm()} ${e.p.name} perdeu 2 vezes em ${p.sym} e não volta nela por 30 min.`}}else e.lz[p.sym]=0}
  if(v<0&&e.hist.length>=3&&e.hist.slice(-3).every(x=>x<0)&&e.n-(e.coolN||-9)>=3){const cm=e.q.phase==='teste'?3:10;e.cool=Date.now()+cm*60000;e.coolN=e.n;lastEvt=`${hm()} ${e.p.name} perdeu 3 seguidas e vai ficar ${cm} min sem comprar.`}
  freio();
  if(!e.stopped)evalStrat(e,v)}
 const deskRes=()=>traders.reduce((s,x)=>s+x.bal+x.saved-STAKE,0);let FREIO_AT=0;
-function freio(){const r=deskRes(),lim=traders.length*STAKE*.05;if(r>-lim||r>FREIO_AT-lim)return;FREIO_AT=r;const fz=[];
+// v31: freio de lucro: se o resultado do dia cair 30% do ponto mais alto do dia, liga o modo calmo e desliga o Recuperar
+function peakBrake(){const t=traders.reduce((s,x)=>s+x.bal+x.saved,0),dr=t-(DAY.t0==null?t:DAY.t0);if(dr>(DAY.pk||0))DAY.pk=dr;const pk=DAY.pk||0;
+ if(pk<traders.length*STAKE*.01||dr>pk*.7||(DAY.pf||0)>=pk)return;DAY.pf=pk;const fz=[];if(CFG.agr){$('b-agr').click();fz.push('modo calmo')}if(CFG.rec){$('b-rec').click();fz.push('sem dobrar depois de perda')}
+ lastEvt=`${hm()} Freio de lucro: o dia chegou a ${brl(pk)} e voltou para ${brl(dr)}.${fz.length?' Ligado: '+fz.join(' e ')+'.':''}`;flash(rp);
+ const f=`Chefe, hoje a gente chegou a ${brl(pk)} e devolveu parte. Agora está em ${brl(dr)}.${fz.length?' Puxei o freio: '+fz.join(' e ')+'.':' Vamos com calma.'}`;
+ if(typeof SQ!=='undefined'){SQ.unshift({ent:boss,txt:f,ms:Math.max(4000,f.length*75),res:()=>{}});sqRun()}}
+function freio(){peakBrake();const r=deskRes(),lim=traders.length*STAKE*.05;if(r>-lim||r>FREIO_AT-lim)return;FREIO_AT=r;const fz=[];
  if(CFG.agr){$('b-agr').click();fz.push('modo calmo')}if(CFG.rec){$('b-rec').click();fz.push('sem dobrar depois de perda')}
  lastEvt=`${hm()} Freio: a mesa está em ${brl(r)} (passou de 5% de perda).${fz.length?' Ligado: '+fz.join(' e ')+'.':''}`;flash(rp);
  const f=`Chefe, a mesa está em ${brl(r)}. Isso é perda de verdade.${fz.length?' Puxei o freio: '+fz.join(' e ')+'.':''} Se perder 15% a mesa para sozinha.`;
@@ -651,10 +676,10 @@ function freio(){const r=deskRes(),lim=traders.length*STAKE*.05;if(r>-lim||r>FRE
 function evalStrat(e,v){const q=e.q;q.n++;q.net+=v;if(v>0)q.w++;q.peak=Math.max(q.peak,q.net);q.dd=Math.max(q.dd,q.peak-q.net);
  if(q.dd>STAKE*DD)return reject(e,`caiu mais de ${DD*100}% do valor dele`);
  if(q.phase==='teste'){if(q.n>=MIN){if(q.net>0){q.phase='validação';lastEvt=`${hm()} ${e.p.name}: ${e.s.n} passou no teste (${brl(q.net)}). Agora valida em ${MIN} operações novas.`;flash(e.pan)}else reject(e,`fechou ${MIN} operações no negativo (${brl(q.net)})`)}}
- else if(q.phase==='validação'){q.vn++;q.vnet+=v;if(q.vn>=MIN){if(q.vnet>0){q.phase='aprovada';approved++;if(!e.s.ok.includes(e.p.name))e.s.ok.push(e.p.name);renderStr();goals(e);lastEvt=`${hm()} ${e.p.name}: ${e.s.n} APROVADA, lucrou no teste e na validação.`;flash(e.pan);flash(rp)}else reject(e,`não repetiu o lucro na validação (${brl(q.vnet)})`)}}
+ else if(q.phase==='validação'){q.vn++;q.vnet+=v;if(q.vn>=MIN){if(q.vnet>0){q.phase='aprovada';approved++;evoAdd('ap',1);if(!e.s.ok.includes(e.p.name))e.s.ok.push(e.p.name);renderStr();goals(e);lastEvt=`${hm()} ${e.p.name}: ${e.s.n} APROVADA, lucrou no teste e na validação.`;flash(e.pan);flash(rp)}else reject(e,`não repetiu o lucro na validação (${brl(q.vnet)})`)}}
  else if(q.phase==='aprovada'){q.rn++;q.rnet+=v;if(q.rn>=MIN){if(q.rnet<0)reject(e,`piorou nas últimas ${MIN} operações`);else{q.rn=0;q.rnet=0}}}}
 function reject(e,why){
- const old=e.s,q=e.q;e.rec[old.n]={net:q.net,n:q.n};rejected++;swaps++;e.sw++;if(!old.no.includes(e.p.name))old.no.push(e.p.name);
+ const old=e.s,q=e.q;e.rec[old.n]={net:q.net,n:q.n};rejected++;evoAdd('rp',1);swaps++;e.sw++;if(!old.no.includes(e.p.name))old.no.push(e.p.name);
  const cand=STR.filter(x=>!e.tried.has(x.n));
  if(!/equipe/.test(why))evt('reprov',e,{velha:old.n,motivo:why,nova:null});if(!cand.length){e.stopped=true;e.plate.textContent='Parado';lastEvt=`${hm()} ${e.p.name} testou as ${STR.length} estratégias e nenhuma passou. Parou para não perder mais.`;flash(e.pan);return}
  const busy=new Set(traders.filter(x=>x!==e&&!x.stopped).map(x=>x.s.n)),fresh=cand.filter(x=>!x.tr&&!x.no.length&&!busy.has(x.n)),known=cand.filter(x=>x.tr>4),nx=fresh.length?fresh[0]:known.length&&Math.random()<.5?known.sort((a,b)=>b.pnl/b.tr-a.pnl/a.tr)[0]:pick(cand),viaBia=!!fresh.length;
@@ -700,7 +725,7 @@ const s1=slot(0,2),mp=box(s1.sx+86,s1.sy+13,SW-90,115,'#d9a0cf','mkt');boss.pan=
 mp.innerHTML='<div class="ph"><span>Maiores altas</span><button type="button" id="b-str" class="lnk chst" title="Lista de estratégias que a Bia repassa para os traders"></button></div><div class="rows"></div><div class="pass"></div>';
 const mRows=mp.querySelector('.rows'),mPass=mp.querySelector('.pass');
 const CW=Math.floor((SW-12)/2),s2=slot(2,2),rp=box(s2.sx+7+CW,s2.sy+13,SW-12-CW,115,'#e8c547','boss');
-rp.innerHTML='<div class="ph"><span>Relatório geral</span><button type="button" id="chst" class="lnk chst"></button></div><div class="who">Liberado: <b id="ent"></b></div><div class="big"></div><div class="res"></div><ol></ol><div class="soc"></div>';
+rp.innerHTML='<div class="ph"><span>Relatório geral</span><span><button type="button" id="b-evo" class="lnk chst" title="Evolução dia a dia: eles estão melhorando?">📈</button> <button type="button" id="chst" class="lnk chst"></button></span></div><div class="who">Liberado: <b id="ent"></b></div><div class="big"></div><div class="res"></div><ol></ol><div class="soc"></div>';
 const bBig=rp.querySelector('.big'),bRes=rp.querySelector('.res'),bList=rp.querySelector('ol'),bLast=rp.querySelector('.soc');
 const s3=slot(2,2),cp=box(s3.sx+4,s3.sy+13,CW,115,'#e8794f','ctl');
 cp.innerHTML=`<div class="ph"><span>Meu painel <button id="b-agr" type="button" class="lnk agr"></button><button id="b-rec" type="button" class="lnk agr"></button></span><small id="engst" class="eng"></small></div>
@@ -975,7 +1000,7 @@ $('m-where').textContent=LOCAL?'Você está no seu computador: pode colocar a ch
 ['m-key','m-sec','m-rem','m-save'].forEach(id=>$(id).disabled=!LOCAL);
 $('b-api').addEventListener('click',()=>{$('m-key').value=API_K;$('m-sec').value=API_S;try{$('m-rem').checked=!!localStorage.getItem('mesa-api')}catch(e){}mOut.textContent='';modal.classList.add('on');(LOCAL?$('m-key'):$('m-close')).focus()});
 $('m-close').addEventListener('click',()=>{modal.classList.remove('on');if(waiting&&KEYERR){const sp=document.querySelector('#wait span');if(sp)sp.textContent='A chave salva não passou no teste: '+KEYERR}});
-addEventListener('keydown',ev=>{if(ev.key==='Escape'){modal.classList.remove('on');$('modal4').classList.remove('on');$('modal2').classList.remove('on');$('modal3').classList.remove('on')}});
+addEventListener('keydown',ev=>{if(ev.key==='Escape'){modal.classList.remove('on');$('modal4').classList.remove('on');$('modal2').classList.remove('on');$('modal3').classList.remove('on');$('modal6').classList.remove('on')}});
 $('b-opt').addEventListener('click',()=>{document.querySelectorAll('[name=o-dev]').forEach(r=>r.disabled=!!APPG);$('o-save').disabled=!!APPG;$('o-now').textContent=(APPG?'Escolhido no app ARK Trader. ':'')+'Agora: '+(OPT==='cpu'?'processador.':ENG.ok?'placa de vídeo ('+ENG.name+').':ENG.fb?'a placa não aceitou, está no processador.':'ligando a placa…');document.querySelectorAll('[name=o-dev]').forEach(r=>r.checked=r.value===OPT);$('modal2').classList.add('on');$('o-save').focus()});
 $('o-close').addEventListener('click',()=>$('modal2').classList.remove('on'));
 $('o-chat').checked=CH.on;$('o-model').value=CH.model;$('o-voz').checked=CH.voz;$('o-vol').value=CH.vol;
@@ -1004,6 +1029,15 @@ function renderStr(){const b=document.getElementById('b-str');if(b){const t=STR.
 $('b-str').addEventListener('click',()=>{$('modal5').classList.add('on');renderStr();$('s-close').focus()});
 $('s-close').addEventListener('click',()=>$('modal5').classList.remove('on'));
 setInterval(renderStr,3000);renderStr();
+function renderEvo(){const ks=Object.keys(EVO).sort().reverse(),ac=d=>d.n?Math.round(d.w/d.n*100)+'%':'—',rac=d=>d.rn?Math.round(d.rw/d.rn*100)+'%':'—',dd=k=>k.slice(8,10)+'/'+k.slice(5,7);
+ $('e-list').replaceChildren(...(ks.length?ks:[null]).map(k=>{const l=document.createElement('li');if(!k){l.textContent='Ainda sem dados. O primeiro dia aparece aqui a partir de agora.';return l}const d=EVO[k];
+  l.append(el('b',dd(k)+(k===dayKey()?' (hoje)':'')),el('span',`Traders: ${d.n} operações · acerto ${ac(d)} · ${brl(d.res)} (taxas ${rs(d.fee)}) · aprovadas ${d.ap||0}, reprovadas ${d.rp||0}`,d.res>=0?'up':'dn'),el('span',`Robôs: ${d.rn} operações · acerto ${rac(d)} · ${brl(d.rres)} · aprovadas ${d.rap||0}, reprovadas ${d.rrp||0}`,d.rres>=0?'up':'dn'));return l}));
+ const z=ks.filter(k=>EVO[k].rn>=20||EVO[k].n>=10).slice(0,6);let t='Ainda não dá para dizer: precisa de pelo menos 4 dias com operações.';
+ if(z.length>=4){const h=Math.floor(z.length/2),A=z.slice(0,h),B=z.slice(h),m=a=>{let n=0,w=0,r=0;a.forEach(k=>{const d=EVO[k];n+=d.n+d.rn;w+=d.w+d.rw;r+=d.res+d.rres});return {a:n?w/n:0,r:r/a.length}},x=m(A),y=m(B);
+  t=x.a>y.a+.02&&x.r>y.r?'Evoluindo: os últimos dias acertam mais e perdem menos que os anteriores.':x.a<y.a-.02&&x.r<y.r?'Piorando: os últimos dias estão abaixo dos anteriores.':'Parado: os últimos dias estão parecidos com os anteriores.';t+=` (acerto ${Math.round(y.a*100)}% → ${Math.round(x.a*100)}%, média por dia ${brl(y.r)} → ${brl(x.r)})`}
+ $('e-sum').textContent=t}
+$('b-evo').addEventListener('click',()=>{$('modal6').classList.add('on');renderEvo();$('e-close').focus()});
+$('e-close').addEventListener('click',()=>$('modal6').classList.remove('on'));
 $('chst').addEventListener('click',()=>{$('modal3').classList.add('on');renderIdeas();$('i-close').focus()});
 $('i-close').addEventListener('click',()=>$('modal3').classList.remove('on'));
 vozBtn();chatStatus();
@@ -1038,7 +1072,7 @@ setTimeout(autoKey,800);
 bPause.addEventListener('click',()=>{if(waiting){startRun('Treino sem chave');return}paused=!paused;bPause.textContent=paused?'Continuar':'Pausar';bPause.classList.toggle('on',paused);lastEvt=`${hm()} ${paused?'Você pausou a mesa: ninguém compra até continuar.':'Mesa liberada de novo.'}`;renderPanels()});
 document.getElementById('b-reset').addEventListener('click',()=>{try{localStorage.removeItem('mesa-state')}catch(x){}if(typeof EQ!=='undefined'){EQ.length=0;TL.length=0;for(const k in SYMR)delete SYMR[k]}REC.n=0;REC.v=0;traders.forEach(x=>x.rs=0);STAKE=deskCap()/traders.length;dayStop=false;FREIO_AT=0;swaps=0;passes=0;STR.forEach(s=>{s.pnl=0;s.tr=0;s.w=0});
  approved=0;rejected=0;STR.forEach(s=>{s.ok=[];s.no=[]});traders.forEach((e,i)=>{e.q=newQ();e.rec={};e.tried=new Set();e.s=STR[[0,2,1,5,3,6][i]];e.tried.add(e.s.n);e.L=newLearn();e.pos=null;e.bal=STAKE;e.saved=0;e.pref=null;e.skipH=null;e.items=[];e.gd={};e.goal=null;e.lastIdea=null;e.gain=0;e.loss=0;e.fees=0;e.sp=0;e.n=0;e.w=0;e.sw=0;e.hist=[];e.cp={};e.stopped=false;e.last=null;e.plate.textContent=plateTx(e)});
- lastEvt=`${hm()} Mesa recomeçada: ${rs(STAKE*traders.length)} liberados, ${rs(STAKE)} por trader.`;renderPanels()});
+ dayRestart();lastEvt=`${hm()} Mesa recomeçada: ${rs(STAKE*traders.length)} liberados, ${rs(STAKE)} por trader.`;renderPanels()});
 function li(k,v,cls){const l=document.createElement('li');l.append(el('span',k),el('b',v,cls));return l}
 function drawMini(cv2,m,pos){
  const dpr=devicePixelRatio||1,w=cv2.clientWidth,h=cv2.clientHeight;if(!w||!h)return;
@@ -1065,7 +1099,7 @@ function renderPanels(){
    u.last.addEventListener('click',()=>{if(u.last.querySelector('input'))return;const inp=document.createElement('input');inp.type='number';inp.step='0.5';inp.min='0.5';inp.max='100';inp.value=e.goal.pct;inp.className='minp';inp.title='Sua meta para este trader (%). Vazio = a Bia decide.';u.last.append(inp);inp.focus();inp.select();
     let fin=0;const done=ok=>{if(fin++)return;if(ok){const v=parseFloat(String(inp.value).replace(',','.'));if(v>0){e.goal.pct=Math.min(100,v);e.goal.by='Felipe';lastEvt=`${hm()} Você definiu a meta de ${e.p.name}: +${fmt(e.goal.pct,1)}%.`}else if(inp.value===''){e.goal.by='Bia';e.goal.pct=biaPct(e);e.goal.t=Date.now()}}inp.remove();renderPanels()};
     inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter')done(true);if(ev.key==='Escape')done(false)});inp.addEventListener('blur',()=>done(true))})}
-  {const g=e.goal,pr=goalProg(e),k=e.n-g.n0;u.mt.textContent=`Meta +${fmt(g.pct,1)}%${g.by==='Felipe'?' (você)':' (Bia)'}`;u.mb.firstChild.style.width=Math.min(100,pr*100)+'%';u.mb.className='mbar'+(pr>=1?' ok':'');u.mp.textContent=`${Math.min(999,Math.round(pr*100))}% · ${Math.min(k,GMIN)}/${GMIN} op.`;
+  {const g=e.goal,pr=goalProg(e),k=e.n-g.n0;u.mt.textContent=`Meta +${fmt(g.pct,1)}%${g.by==='Felipe'?' (você)':' (Bia)'}`;u.mb.firstChild.style.width=Math.min(100,pr*100)+'%';u.mb.className='mbar'+(pr>=1?' ok':'');u.mp.textContent=`${Math.min(999,Math.round(pr*100))}% · ${k>=GMIN?k+' op. ✓':k+'/'+GMIN+' op.'}`;
    u.last.className='last meta';u.last.title=`Barra = resultado líquido (já com taxas) desde que a meta foi dada. Bate só com 100% e pelo menos ${GMIN} operações. ${g.by==='Bia'?'A Bia revê a cada 30 min.':'Definida por você.'} Clique para mudar (vazio = a Bia decide).${e.last?` Última operação: ${e.last.sym} ${brl(e.last.v)}.`:''}`}});
  mRows.replaceChildren(...TOP.slice(0,6).map(c=>{const r=document.createElement('div');r.className='mrow';
   const bar=document.createElement('i');bar.style.width=Math.min(100,Math.max(2,Math.abs(c.ch)/30*100))+'%';if(c.ch<0)bar.className='dn';const bw=document.createElement('span');bw.className='bar';bw.appendChild(bar);
@@ -1301,7 +1335,7 @@ function cpuMask(sym){const m=M[sym],c=RCPU[sym];if(c&&performance.now()-c.t<500
 const SIDX={};STR.forEach((s,i)=>SIDX[s.n]=i);
 function robSig(s,sym){const g=RSIG[sym],b=1<<SIDX[s.n];if(RG.ok&&g&&performance.now()-g.t<2000)return !!(g.m&b);return !!(cpuMask(sym)&b)}
 const NG=ARMS.stop.length*ARMS.take.length,gC=c=>[Math.floor(c/ARMS.take.length),c%ARMS.take.length],newGst=()=>Array.from({length:NG},()=>({n:0,net:0,w:0}));
-const RB=100,RMIN=10,NR=30,RVAR=[[1,1],[0,0],[2,2],[3,3]],ROBS=[],RPERF={ms:0,n:0,dms:0,dn:0};
+const RB=100,RMIN=30,NR=30,RVAR=[[1,1],[0,0],[2,2],[3,3]],ROBS=[],RPERF={ms:0,n:0,dms:0,dn:0};
 const robName=r=>`robô ${r.j+1} do ${r.e.p.name}`;
 function robNewQ(){return {n:0,w:0,net:0,peak:0,dd:0,phase:'teste',vn:0,vnet:0,rn:0,rnet:0}}
 function robPickStrat(r){const busy=new Set(ROBS.filter(x=>x!==r&&x.s&&x.si===r.si&&x.ti===r.ti).map(x=>x.s.n)),no=s=>s.rno&&s.rno.length,ok=s=>s.rok&&s.rok.length,
@@ -1312,7 +1346,7 @@ function robInit(){ROBS.length=0;STR.forEach(s=>{s.rok=[];s.rno=[];s.rt=0;s.rpnl
  traders.forEach((e,i)=>{for(let j=0;j<NR;j++){const g=i*NR+j,vv=RVAR[Math.floor(g/STR.length)%RVAR.length],r={e,j,g,s:null,si:vv[0],ti:vv[1],bal:RB,n:0,w:0,net:0,q:robNewQ(),pos:null,wait:1+(g%40)*.15,k:j,tried:new Set(),blk:{},lz:{},hist:[],cool:0,ph:Math.random()*6,gst:newGst(),gp:new Array(NG).fill(null),gtr:new Set(),evo:''};
   r.s=STR[g%STR.length];r.tried.add(r.s.n);ROBS.push(r)}})}
 function robRes(r){let v=r.bal-RB;if(r.pos&&RG.ok&&r.gx&&r.gx.pid===r.pos.id&&performance.now()-r.gx.t<1500)return v+r.gx.res;if(r.pos){const m=M[r.pos.sym];if(m&&m.price)v+=r.pos.amt*(m.price/r.pos.entry-1)-r.pos.f-r.pos.amt*FEE}return v}
-function robReject(r,why){const s=r.s,tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rno.includes(tag))s.rno.push(tag);if(!s.no.includes(tag))s.no.push(tag);
+function robReject(r,why){evoAdd('rrp',1);const s=r.s,tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rno.includes(tag))s.rno.push(tag);if(!s.no.includes(tag))s.no.push(tag);
  let nx=null;r.evo='';const win=ROBS.filter(x=>x!==r&&x.q.phase==='aprovada');
  if(win.length&&Math.random()<.5){const src=win.sort((a,b)=>b.bal-a.bal)[0],used=new Set(ROBS.filter(x=>x.s===src.s).map(x=>x.si*9+x.ti)),opts=[];
   for(let a=0;a<ARMS.stop.length;a++)for(let b=0;b<ARMS.take.length;b++)if(!used.has(a*9+b))opts.push([a,b]);
@@ -1322,7 +1356,7 @@ function robReject(r,why){const s=r.s,tag=`${r.e.p.name} · robô ${r.j+1}`;if(!
 function ghostStep(r){const now=performance.now();for(let c=0;c<NG;c++){const g=r.gp[c];if(!g)continue;const m=M[g.sym];if(!m||!m.price)continue;const ret=m.price/g.entry-1,[a,b]=gC(c),gx=g.gx,gpu=RG.ok&&gx&&now-gx.t<1500;
   if(gpu?gx.cl:(T-g.t0>=g.hold||ret>=ARMS.take[b]/100||ret<=-ARMS.stop[a]/100)){const net=ret-FEE*(2+ret),st=r.gst[c];st.n++;st.net+=net;if(net>0)st.w++;r.gp[c]=null}}}
 function ghostBest(r){let best=-1,bv=0;for(let c=0;c<NG;c++){const st=r.gst[c],[a,b]=gC(c);if(st.n<RMIN||st.net<=0||r.gtr.has(c)||(a===r.si&&b===r.ti))continue;if(st.net>bv){bv=st.net;best=c}}return best}
-function robClose(r,ret){const p=r.pos,f2=p.amt*(1+ret)*FEE,v=p.amt*ret-p.f-f2;r.pos=null;r.bal+=v;r.n++;r.net+=v;if(v>0)r.w++;r.hist.push(v);if(r.hist.length>6)r.hist.shift();
+function robClose(r,ret){const p=r.pos,f2=p.amt*(1+ret)*FEE,v=p.amt*ret-p.f-f2;evoAdd('rn',1);evoAdd('rres',v);if(v>0)evoAdd('rw',1);r.pos=null;r.bal+=v;r.n++;r.net+=v;if(v>0)r.w++;r.hist.push(v);if(r.hist.length>6)r.hist.shift();
  const s=r.s;s.rt=(s.rt||0)+1;s.rpnl=(s.rpnl||0)+v;r.wait=2+Math.random()*2;
  if(v<0){r.lz[p.sym]=(r.lz[p.sym]||0)+1;if(r.lz[p.sym]>=2){r.blk[p.sym]=Date.now()+30*60000;r.lz[p.sym]=0}}else r.lz[p.sym]=0;
  if(v<0&&r.hist.length>=3&&r.hist.slice(-3).every(x=>x<0))r.cool=Date.now()+(r.q.phase==='teste'?3:10)*60000;
@@ -1330,7 +1364,7 @@ function robClose(r,ret){const p=r.pos,f2=p.amt*(1+ret)*FEE,v=p.amt*ret-p.f-f2;r
  if(r.bal<=RB*(1-PROT_T))return robReject(r,'perdeu 20% do dinheiro de teste');
  if(q.dd>RB*.08)return robReject(r,'caiu mais de 8%');
  if(q.phase==='teste'){if(q.n>=RMIN){if(q.net>0)q.phase='validação';else{const c=ghostBest(r);if(c>=0){r.gtr.add(r.si*ARMS.take.length+r.ti);r.gtr.add(c);[r.si,r.ti]=gC(c);r.q=robNewQ();r.evo=`trocou o ajuste: os fantasmas mostraram que vender com -${fmt(ARMS.stop[r.si],1)}% / +${fmt(ARMS.take[r.ti],1)}% dava lucro`}else robReject(r,'teste no negativo')}}}
- else if(q.phase==='validação'){q.vn++;q.vnet+=v;if(q.vn>=RMIN){if(q.vnet>0){q.phase='aprovada';const tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rok.includes(tag))s.rok.push(tag);if(!s.ok.includes(tag))s.ok.push(tag);
+ else if(q.phase==='validação'){q.vn++;q.vnet+=v;if(q.vn>=RMIN){if(q.vnet>0){q.phase='aprovada';evoAdd('rap',1);const tag=`${r.e.p.name} · robô ${r.j+1}`;if(!s.rok.includes(tag))s.rok.push(tag);if(!s.ok.includes(tag))s.ok.push(tag);
    lastEvt=`${hm()} ${r.e.p.name}: o robô ${r.j+1} aprovou ${s.n} (teste e validação no lucro). ${r.e.p.name} vai passar para a equipe.`;flash(r.e.pan);renderStr();evt('robo',r.e,{s:s.n,j:r.j+1,n:q.n+q.vn,res:brl(r.bal-RB)})}else robReject(r,'validação no negativo')}}
  else if(q.phase==='aprovada'){q.rn++;q.rnet+=v;if(q.rn>=RMIN){if(q.rnet<0)robReject(r,'piorou depois de aprovada');else{q.rn=0;q.rnet=0}}}}
 function robStep(r,dt){
@@ -1344,13 +1378,13 @@ function robStep(r,dt){
  const coins=r.e.coins,n=coins.length,st={sem:0,blk:0,vol:0,disp:0};let hit=null;
  for(let i=0;i<n&&!hit;i++){const sym=coins[(r.k+i)%n],m=M[sym];if(!m||!m.candles||m.candles.length<8||!m.price){st.sem++;continue}
   if((r.blk[sym]||0)>Date.now()){st.blk++;continue}
-  if(volOf(sym)<FEE){st.vol++;continue}
+  if(needHold(sym)==null){st.vol++;continue}
   const cs=m.candles,lc=cs[cs.length-1],c15=cs[Math.max(0,cs.length-16)];if(lc&&c15&&(lc.c/c15.o-1)*100>3||(m.ch||0)>25){st.disp++;continue}
   if(robSig(r.s,sym))hit=sym}
  r.k++;
- if(!hit){r.why=st.vol===n?'moedas paradas demais (não pagam a taxa)':st.sem===n?'sem preço das moedas':st.blk+st.disp===n?'moedas bloqueadas ou que já dispararam':`esperando o sinal de ${r.s.n}`;return}
+ if(!hit){r.why=st.vol===n?`moedas paradas demais (levariam mais de ${HMAX} min para pagar ${EDGE}x a taxa)`:st.sem===n?'sem preço das moedas':st.blk+st.disp===n?'moedas bloqueadas ou que já dispararam':`esperando o sinal de ${r.s.n}`;return}
  const m=M[hit],fr=r.q.phase==='aprovada'?.5:r.q.phase==='validação'?.25:.1,amt=r.bal*fr;
- r.pos={id:++RPID,sym:hit,entry:m.price,t0:T,amt,f:amt*FEE,hold:60+Math.random()*240};r.why='comprado em '+hit;
+ r.pos={id:++RPID,sym:hit,entry:m.price,t0:T,amt,f:amt*FEE,hold:Math.min(HMAX*60*1.25,(needHold(hit)||HMAX*60)*(1+Math.random()*.5))};r.why='comprado em '+hit;
  for(let c=0;c<NG;c++)if(!r.gp[c])r.gp[c]={sym:hit,entry:m.price,t0:T,hold:r.pos.hold}}
 let RPID=0;
 let robAcc=0;
@@ -1439,7 +1473,7 @@ function renderOps(){
    const lo=Math.min(...EQ),hi=Math.max(...EQ),rg=hi-lo||1;g.strokeStyle=EQ[EQ.length-1]>=EQ[0]?'#4fd17f':'#ff6a5c';g.lineWidth=1.5;g.beginPath();EQ.forEach((v,i)=>{const x=i/(EQ.length-1)*w2,y=h2-3-(v-lo)/rg*(h2-6);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
 // ---------- modo agressivo ----------
 function agrBtn(){const b=$('b-agr');b.textContent=CFG.agr?'⚡ Agressivo':'🐢 Calmo';b.title=CFG.agr?'Agressivo: quase todo o valor em cada compra, sinais mais fracos valem, giro rápido, teste de 10+10 operações. Clique para o modo calmo.':'Calmo: compras menores, só sinais fortes, evita horários ruins, teste de 20+20. Clique para o agressivo.'}
-$('b-agr').addEventListener('click',()=>{CFG.agr=!CFG.agr;saveCfg();MIN=CFG.agr?10:20;DD=CFG.agr?.08:.03;agrBtn();CHS.nextR=Date.now()+(CFG.agr?180000:60000);lastEvt=`${hm()} Modo ${CFG.agr?'agressivo: os traders operam bem mais e com quase todo o valor':'calmo: menos operações e compras menores'}.`;renderPanels()});
+$('b-agr').addEventListener('click',()=>{CFG.agr=!CFG.agr;saveCfg();MIN=30;DD=CFG.agr?.08:.03;agrBtn();CHS.nextR=Date.now()+(CFG.agr?180000:60000);lastEvt=`${hm()} Modo ${CFG.agr?'agressivo: os traders operam bem mais e com quase todo o valor':'calmo: menos operações e compras menores'}.`;renderPanels()});
 agrBtn();
 function recBtn(){const b=$('b-rec');b.textContent=CFG.rec?'🔥 Recuperar':'🔥 desl.';b.style.opacity=CFG.rec?1:.5;b.title=CFG.rec?'Depois de uma perda a próxima compra dobra uma vez (2x), só com o dinheiro do próprio trader. Volta ao normal depois.':'Recuperar perdas desligado. Clique para ligar.'}
 $('b-rec').addEventListener('click',()=>{CFG.rec=!CFG.rec;saveCfg();recBtn();lastEvt=`${hm()} Recuperar perdas ${CFG.rec?'ligado: depois de perder, a próxima compra dobra uma vez (2x), só com o dinheiro do próprio trader':'desligado'}.`;renderPanels()});
@@ -1470,7 +1504,7 @@ function numIn(t){const m=t.match(/(\d+(?:[.,]\d+)?)/);if(m)return parseFloat(m[
 function targetsOf(t){const who=traders.filter(x=>new RegExp('\\b'+nrm(x.p.name)+'\\b').test(t)||(x.p.name==='Kaio'&&/\bcaio\b/.test(t))||(x.p.name==='Tales'&&/\bthales\b/.test(t)));return who.length?who:traders}
 function doCmd(txt){const t=nrm(txt),done=[],n=numIn(t);
  if(/\b(metas?|objetivos?|alvo)\b/.test(t)&&n!=null&&n>0&&n<=100){const ts=targetsOf(t);ts.forEach(e=>{if(!e.goal)setGoal(e,0);e.goal.pct=n;e.goal.by='Felipe';e.goal.t=Date.now()});if(ts.length===traders.length){CFG.meta=n;saveCfg()}done.push(`meta de ${ts.length===traders.length?'todos':ts.map(x=>x.p.name).join(' e ')} agora é +${fmt(n,1)}%`)}
- else if(/\b(liberad|limite|libera)\w*/.test(t)&&n!=null&&n>=10){CFG.lim=n;saveCfg();$('f-lim').value=n;STAKE=deskCap()/traders.length;traders.forEach(e=>{e.bal=STAKE;e.saved=0;e.stopped=false;if(e.goal){e.goal.base=resOf(e);e.goal.n0=e.n}});dayStop=false;FREIO_AT=0;done.push(`liberado agora é ${rs(n)} (${rs(STAKE)} para cada trader)`)}
+ else if(/\b(liberad|limite|libera)\w*/.test(t)&&n!=null&&n>=10){CFG.lim=n;saveCfg();$('f-lim').value=n;STAKE=deskCap()/traders.length;traders.forEach(e=>{e.bal=STAKE;e.saved=0;e.stopped=false;if(e.goal){e.goal.base=resOf(e);e.goal.n0=e.n}});dayStop=false;FREIO_AT=0;dayRestart();done.push(`liberado agora é ${rs(n)} (${rs(STAKE)} para cada trader)`)}
  if(/\b(calm|devagar|conservador|menos agressiv)/.test(t)&&CFG.agr){$('b-agr').click();done.push('modo calmo ligado')}
  else if(/\b(agressiv|age|agir|aja|invist|investe|investir|opera mais|operem|bora|vamos operar|faz(er)? alguma coisa|acelera)/.test(t)){if(!CFG.agr){$('b-agr').click();done.push('modo agressivo ligado')}if(waiting){startRun('Ordem do Felipe');done.push('a equipe começou a operar')}if(paused){$('b-pause').click();done.push('mesa liberada de novo')}if(dayStop){dayStop=false;done.push('trava do dia liberada')}
   traders.forEach(e=>{e.wait=0});done.push('todo mundo procurando entrada agora')}
@@ -1504,17 +1538,17 @@ const micSend=()=>{const t=$('mic-in').value.trim();$('mic-in').value='';if(t)an
 $('mic-ok').addEventListener('click',micSend);$('mic-in').addEventListener('keydown',ev=>{if(ev.key==='Enter')micSend();ev.stopPropagation()});
 
 // ---------- aprendizado salvo entre aberturas ----------
-const TK=['L','q','rec','lh','ld','bal','saved','gain','loss','fees','n','w','sw','hist','cp','goal','items','coins','rs','last','pref','skipH','lastIdea','sp'];
+const TK=['d0','pstop','L','q','rec','lh','ld','bal','saved','gain','loss','fees','n','w','sw','hist','cp','goal','items','coins','rs','last','pref','skipH','lastIdea','sp'];
 let RESTORED=false,savedAt=0;
 function saveState(){try{const st={v:1,t:Date.now(),STAKE,lim:CFG.lim,approved,rejected,swaps,passes,REC,AFF,TL:TL.slice(0,30),EQ:EQ.slice(-180),SYMR,STR:STR.map(x=>({n:x.n,pnl:x.pnl||0,tr:x.tr||0,w:x.w||0,ok:x.ok,no:x.no})),
  tr:traders.map(e=>{const o={name:e.p.name,s:e.s.n,tried:[...e.tried],pos:e.pos&&e.pos.demo&&e.pos.entry&&!e.pos.closing?{...e.pos,t0:0}:null};TK.forEach(k=>o[k]=e[k]);return o})};localStorage.setItem('mesa-state',JSON.stringify(st));savedAt=Date.now();const z=document.getElementById('svst');if(z)z.textContent='💾 salvo '+hm()}catch(e){}}
-function loadState(){try{const st=JSON.parse(localStorage.getItem('mesa-state')||'null');if(!st||st.v!==1)return;const same=Math.abs((st.lim||0)-CFG.lim)<1e-6&&(st.tr||[]).length===traders.length,MK=['bal','saved','gain','loss','fees','hist','last','sp','rs','n','w','goal'];
+function loadState(){try{const st=JSON.parse(localStorage.getItem('mesa-state')||'null');if(!st||st.v!==1)return;const same=Math.abs((st.lim||0)-CFG.lim)<1e-6&&(st.tr||[]).length===traders.length,MK=['d0','pstop','bal','saved','gain','loss','fees','hist','last','sp','rs','n','w','goal'];
  approved=st.approved||0;rejected=st.rejected||0;swaps=st.swaps||0;passes=st.passes||0;Object.assign(AFF,st.AFF||{});if(same){STAKE=st.STAKE;Object.assign(REC,st.REC||{});TL.push(...(st.TL||[]));EQ.push(...(st.EQ||[]));Object.assign(SYMR,st.SYMR||{})}
  (st.STR||[]).forEach(x=>{const s0=STR.find(y=>y.n===x.n);if(s0)Object.assign(s0,{pnl:x.pnl,tr:x.tr,w:x.w,ok:Array.isArray(x.ok)?x.ok:[],no:Array.isArray(x.no)?x.no:[]})});
  (st.tr||[]).forEach(o=>{const e=traders.find(x=>x.p.name===o.name);if(!e)return;TK.forEach(k=>{if(o[k]===undefined||(!same&&MK.includes(k)))return;if(k==='coins'&&(!Array.isArray(o.coins)||o.coins.length!==e.p.coins.length))return;e[k]=o[k]});e.s=STR.find(x=>x.n===o.s)||e.s;e.tried=new Set(o.tried||[e.s.n]);e.pos=o.pos&&same?{...o.pos,t0:T-(o.pos.hold||0)}:null;e.plate.textContent=plateTx(e);
-  if(e.bal<=STAKE*(1-PROT_T))e.stopped=true});
+  if(e.pstop||(e.d0==null&&e.bal<=STAKE*(1-PROT_T)))e.stopped=true});
  RESTORED=true;{const z=document.getElementById('svst');if(z)z.textContent='💾 carregado'}lastEvt=`${hm()} Aprendizado de antes carregado: ${traders.map(e=>`${e.p.name} com ${e.n} operações`).join(', ')}.`}catch(e){}}
-loadState();if(CFG.lim<traders.length*35)lastEvt=`${hm()} Atenção: com ${traders.length} traders, a conta Demo precisa de pelo menos ${rs(traders.length*35)} liberados (a Binance pede ~US$ 5 por compra).`;if(CFG.meta)traders.forEach(e=>{if(e.goal){e.goal.pct=CFG.meta;e.goal.by='Felipe'}});setInterval(saveState,20000);addEventListener('beforeunload',saveState);addEventListener('pagehide',saveState);
+loadState();dayRoll();setInterval(()=>{dayRoll();evoSave()},20000);addEventListener('pagehide',evoSave);addEventListener('beforeunload',evoSave);if(CFG.lim<traders.length*35)lastEvt=`${hm()} Atenção: com ${traders.length} traders, a conta Demo precisa de pelo menos ${rs(traders.length*35)} liberados (a Binance pede ~US$ 5 por compra).`;if(CFG.meta)traders.forEach(e=>{if(e.goal){e.goal.pct=CFG.meta;e.goal.by='Felipe'}});setInterval(saveState,20000);addEventListener('beforeunload',saveState);addEventListener('pagehide',saveState);
 {const v=document.getElementById('ver');if(v){v.textContent='v'+PAGE_V;v.title='Versão do escritório'+(APPV?' · app '+APPV:'')}}
 // ---------- loop ----------
 let last=performance.now(),acc=0,sc=8,tkc=0;
