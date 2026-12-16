@@ -24,6 +24,9 @@ const out={};
 {const K={BTC:mk(N,i=>200-i*.01),ETH:mk(N,i=>i<B0?100:103)};const S=S0();ctAdvance(S,K,T0+(N-1)*H);out.bearMain=Object.keys(S.m.pos).length+S.m.n;out.bearRob=S.bear.filter(b=>b.pos.ETH||b.n).length;out.books=S.books.length}
 // 4) rompimento fora do horário não compra
 {let B1=B0;while(hrOf(B1)>=CT.H0&&hrOf(B1)<CT.H1)B1++;const K={BTC:mk(N,i=>100+i*.01),ETH:mk(N,i=>i<B1?100:i===B1?103:100)};const S=S0();ctAdvance(S,K,T0+(N-1)*H);out.night=Object.keys(S.m.pos).length+S.m.n}
+// 5) prova em duas etapas: 20 vendas boas não bastam; precisa de mais 20 novas boas
+{const b=ctNew(12,12);b.n=20;b.w=15;b.gw=300;b.gl=-100;out.p1=ctProved(b);b.n=39;b.w=30;b.gw=600;out.p2=ctProved(b);b.n=40;b.w=31;out.p3=ctProved(b);
+ const c=ctNew(12,12);c.n=20;c.w=15;c.gw=300;c.gl=-100;ctProved(c);c.n=40;c.w=20;c.gl=-500;out.p4=ctProved(c);out.p5=c.q0}
 console.log(JSON.stringify(out));
 """
 
@@ -45,6 +48,8 @@ def test_regra_da_carteira(tmp_path):
     assert r["why2"] == "prot" and -0.25 < r["g2"] < -0.12  # proteção (a vela abriu abaixo: vende na abertura)
     assert r["bearMain"] == 0 and r["bearRob"] == 40 and r["books"] == 40
     assert r["night"] == 0
+    assert r["p1"] is False and r["p2"] is False and r["p3"] is True
+    assert r["p4"] is False and r["p5"] is None   # falhou na confirmação: começa de novo
 
 
 def test_sem_limite_de_tempo_na_pagina():
