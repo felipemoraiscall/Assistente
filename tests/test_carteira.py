@@ -57,3 +57,19 @@ def test_sem_limite_de_tempo_na_pagina():
     assert "T-e.pos.t0>=e.pos.hold" not in s      # trader não vende mais por tempo
     assert "hold:NOLIM" in s and "hold=NOLIM" in s
     assert "mesa-bak-v31" in s                     # recomeço guarda cópia antes de zerar
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="precisa do node")
+def test_fala_nao_diz_bitcoin_em_alta_na_baixa(tmp_path):
+    import re
+    s = PAGE.read_text(encoding="utf-8")
+    rx = re.search(r"BTCUP=(/.*?/i),wrongBtc", s).group(1)
+    js = "const R=" + rx + ";console.log(JSON.stringify([" + ",".join(
+        "R.test(%s)" % json.dumps(x) for x in [
+            "Tô de olho na região alta do Bitcoin.", "SAR parabólico no topo do Bitcoin, mano.",
+            "O BTC tá subindo forte hoje.", "Bitcoin abaixo da média, a gente espera.",
+            "A SOL tá em alta, mas não compro nada.", "O Bitcoin tá em baixa, véi."]) + "]))"
+    f = tmp_path / "rx.js"
+    f.write_text(js, encoding="utf-8")
+    out = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
+    assert out == [True, True, True, False, False, False]
