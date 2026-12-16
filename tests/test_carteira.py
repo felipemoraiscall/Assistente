@@ -73,3 +73,18 @@ def test_fala_nao_diz_bitcoin_em_alta_na_baixa(tmp_path):
     f.write_text(js, encoding="utf-8")
     out = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
     assert out == [True, True, True, False, False, False]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="precisa do node")
+def test_fala_nao_inventa_preco_em_dolar(tmp_path):
+    s = PAGE.read_text(encoding="utf-8")
+    a = s.index("const numBR=")
+    b = s.index("function stepTrader(e,dt){")
+    ctx = "O Bitcoin está EM BAIXA: US$ 85.645, 6,2% abaixo da média de 200 dias (US$ 91.300). carteira US$ 5.000,00"
+    falas = ["Litecoin US$1567, alta do dia 4%.", "Litecoin a US$ 40,10 hoje.", "Bitcoin em US$ 85.645, abaixo da média.",
+             "A carteira segue em US$ 5.000,00.", "Sem preço, só esperando o sinal.", "O BTC vale 120 mil dólares."]
+    js = "const M={LTC:{price:40.2}};" + s[a:b] + "console.log(JSON.stringify(" + json.dumps(falas) + ".map(f=>badUsd(f," + json.dumps(ctx) + "))))"
+    f = tmp_path / "usd.js"
+    f.write_text(js, encoding="utf-8")
+    out = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
+    assert out == [True, False, False, False, False, True]
