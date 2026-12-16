@@ -449,7 +449,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='31.7';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='31.8';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -1130,7 +1130,7 @@ function renderPanels(){
  bList.replaceChildren(li('Em operação',rs(inOp)),li('Lucro guardado','+'+rs(sav),'up'),li('Prejuízo','−'+rs(traders.length*STAKE-inOp),'dn'),
   li('Melhor',`${sorted[0].p.name} ${brl(VAL(sorted[0])-STAKE)}`,'up'),li('Pior',`${sorted[sorted.length-1].p.name} ${brl(VAL(sorted[sorted.length-1])-STAKE)}`,'dn'),
   li('Taxas pagas','−'+rs(fees),'dn'),robLi());
- {const mn=Math.floor((Date.now()-LASTOP)/60000);bLast.textContent=!traders.some(e=>e.pos||proofFor(e))&&!waiting&&!paused&&!dayStop?waitProof():mn>=15?`⚠ Nenhuma operação fechada há ${mn} min. ${traders.map(e=>`${e.p.name}: ${e.stopped?(e.pstop?'parado pela proteção (volta amanhã)':'parado: nenhuma das 31 passou'):e.pos?(e.pos.pending?'comprando…':e.pos.closing?'vendendo…':'comprado em '+e.pos.sym):(e.why||'…')}`).join(' · ')}${waiting?' · mesa esperando a chave':''}${paused?' · mesa pausada':''}${dayStop?' · mesa parada pela proteção do dia':''}`:'Último aviso: '+lastEvt;bLast.title=bLast.textContent}
+ {const mn=Math.floor((Date.now()-LASTOP)/60000);bLast.textContent=!traders.some(e=>e.pos||proofFor(e))&&!waiting&&!paused&&!dayStop?waitProof()+' '+diaTxt():mn>=15?`⚠ Nenhuma operação fechada há ${mn} min. ${traders.map(e=>`${e.p.name}: ${e.stopped?(e.pstop?'parado pela proteção (volta amanhã)':'parado: nenhuma das 31 passou'):e.pos?(e.pos.pending?'comprando…':e.pos.closing?'vendendo…':'comprado em '+e.pos.sym):(e.why||'…')}`).join(' · ')}${waiting?' · mesa esperando a chave':''}${paused?' · mesa pausada':''}${dayStop?' · mesa parada pela proteção do dia':''}`:'Último aviso: '+lastEvt;bLast.title=bLast.textContent}
  renderLearn()}
 const lrnEl=document.getElementById('lrn');
 function renderLearn(){lrnEl.replaceChildren(...traders.map(e=>{const r=document.createElement('div');r.className='lrow';const L=e.L,g=k=>{const i=bestI(L,k);return i<0?'?':k==='size'?Math.round(ARMS.size[i]*100)+'%':pctS(ARMS[k][i])};
@@ -1433,6 +1433,27 @@ function robLoad(){try{const st=JSON.parse(localStorage.getItem('mesa-rob')||'nu
 robInit();robLoad();setInterval(robSave,20000);addEventListener('pagehide',robSave);addEventListener('beforeunload',robSave);
 document.getElementById('b-reset').addEventListener('click',()=>{try{localStorage.removeItem('mesa-rob')}catch(x){}robInit()});
 self.__rob={ROBS,RPERF,RG,RSIG,cpuMask,M:()=>M};
+// ---------- v31.8: robô de dia (velas de 1 dia, só dinheiro simulado; nunca manda ordem) ----------
+// compra quando o fechamento passa a máxima de 20 dias e o Bitcoin está acima da média de 200; vende abaixo da mínima de 10 ou se o Bitcoin perder a média
+const DIAC='BTC ETH SOL LTC DOT BCH BNB AVAX NEAR XRP DOGE ADA XLM HBAR LINK TRX ATOM UNI FIL ETC AAVE ICP ALGO VET SAND MANA CRV RUNE DASH ZEC NEO IOTA XTZ THETA ZIL QTUM'.split(' '),DIAF=.0015;
+var DIA={v:1,cash:1000,pos:{},n:0,w:0,net:0,hist:[],day:'',btc:0,ma:0},diaBusy=false;
+try{const z=JSON.parse(localStorage.getItem('mesa-dia')||'null');if(z&&z.v===1)DIA=Object.assign(DIA,z)}catch(x){}
+function diaSig(cs,on){const i=cs.length-1;if(i<20)return false;const c=cs[i].c;return on?c>=Math.min(...cs.slice(i-10,i).map(x=>x.l)):c>Math.max(...cs.slice(i-20,i).map(x=>x.h))}
+const diaEq=()=>DIA.cash+Object.values(DIA.pos).reduce((s,p)=>s+p.q*p.px,0);
+async function diaRun(){const day=new Date().toISOString().slice(0,10);if(diaBusy||!LIVE||DIA.day===day)return;diaBusy=true;
+ try{const K={},t0=Date.parse(day+'T00:00:00Z');for(let i=0;i<DIAC.length;i+=6)await Promise.all(DIAC.slice(i,i+6).map(async b=>{try{K[b]=(await getJSON(`${API}/api/v3/klines?symbol=${b}USDT&interval=1d&limit=202`)).map(x=>({t:x[0],h:+x[2],l:+x[3],c:+x[4]}))}catch(x){}}));
+  const done=b=>(K[b]||[]).filter(x=>x.t<t0),B=done('BTC');if(B.length<200||B[B.length-1].t!==t0-864e5)return;
+  DIA.btc=B[B.length-1].c;DIA.ma=B.slice(-200).reduce((s,x)=>s+x.c,0)/200;const up=DIA.btc>DIA.ma;
+  const ok=DIAC.filter(b=>{const d=done(b);return d.length&&d[d.length-1].t===t0-864e5});ok.forEach(b=>{if(DIA.pos[b])DIA.pos[b].px=K[b][K[b].length-1].c});
+  const want=ok.filter(b=>up&&diaSig(done(b),!!DIA.pos[b]));
+  ok.forEach(b=>{const p=DIA.pos[b];if(!p||want.includes(b))return;const v=p.q*p.px*(1-DIAF),g=v-p.cost;DIA.cash+=v;DIA.n++;DIA.net+=g;if(g>0)DIA.w++;DIA.hist.unshift({b,g:+g.toFixed(2),de:p.day,ate:day});if(DIA.hist.length>60)DIA.hist.pop();delete DIA.pos[b]});
+  const eq=diaEq(),nw=want.filter(b=>!DIA.pos[b]),cada=nw.length?Math.min(eq/DIAC.length,DIA.cash/nw.length):0;
+  nw.forEach(b=>{const px=K[b][K[b].length-1].c;DIA.pos[b]={q:cada*(1-DIAF)/px,px,cost:cada,day};DIA.cash-=cada});
+  if(ok.length===DIAC.length)DIA.day=day;localStorage.setItem('mesa-dia',JSON.stringify(DIA))}
+ catch(x){console.error('robô de dia',x)}finally{diaBusy=false}}
+setTimeout(diaRun,30000);setInterval(diaRun,600000);
+function diaTxt(){if(!DIA.ma)return 'Robô de dia: lendo as velas de 1 dia.';const k=Object.keys(DIA.pos),r=diaEq()-1000;
+ return `Robô de dia (simulado): ${k.length?'comprado em '+k.join(', '):DIA.btc>DIA.ma?'esperando um rompimento':`fora, Bitcoin US$ ${fmt(DIA.btc,0)} abaixo da média de 200 dias (US$ ${fmt(DIA.ma,0)})`} · ${brl(r)} em ${DIA.n} operações.`}
 // ---------- conta Demo da Binance: ordens de verdade na conta de teste ----------
 var LOWV=0,LOWW=0;var DM={on:false,base:null,rate:0,usdt:0,usdc:0,info:{},err:'',bnb:0};
 async function signed(method,path,params){
