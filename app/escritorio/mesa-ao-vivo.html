@@ -449,7 +449,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='31.5';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='31.6';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -1553,8 +1553,11 @@ $('mic-ok').addEventListener('click',micSend);$('mic-in').addEventListener('keyd
 // ---------- aprendizado salvo entre aberturas ----------
 const TK=['round2','sz2','d0','pstop','L','q','rec','lh','ld','bal','saved','gain','loss','fees','n','w','sw','hist','cp','goal','items','coins','rs','last','pref','skipH','lastIdea','sp'];
 let RESTORED=false,savedAt=0;
+// v31.6: a ideia em teste guarda o colega que deu a dica (o trader inteiro); isso derrubava a gravação até a ideia acabar
+let saveErr=false;
 function saveState(){try{const st={v:1,t:Date.now(),STAKE,lim:CFG.lim,approved,rejected,swaps,passes,REC,AFF,TL:TL.slice(0,30),EQ:EQ.slice(-180),SYMR,STR:STR.map(x=>({n:x.n,pnl:x.pnl||0,tr:x.tr||0,w:x.w||0,ok:x.ok,no:x.no})),
- tr:traders.map(e=>{const o={name:e.p.name,s:e.s.n,tried:[...e.tried],pos:e.pos&&e.pos.demo&&e.pos.entry&&!e.pos.closing?{...e.pos,t0:0}:null};TK.forEach(k=>o[k]=e[k]);return o})};localStorage.setItem('mesa-state',JSON.stringify(st));savedAt=Date.now();const z=document.getElementById('svst');if(z)z.textContent='💾 salvo '+hm()}catch(e){}}
+ tr:traders.map(e=>{const o={name:e.p.name,s:e.s.n,tried:[...e.tried],pos:e.pos&&e.pos.demo&&e.pos.entry&&!e.pos.closing?{...e.pos,t0:0}:null};TK.forEach(k=>o[k]=e[k]);if(o.pref)o.pref={...o.pref,rec:undefined};return o})};localStorage.setItem('mesa-state',JSON.stringify(st));savedAt=Date.now();saveErr=false;const z=document.getElementById('svst');if(z)z.textContent='💾 salvo '+hm()}
+ catch(e){const z=document.getElementById('svst');if(z)z.textContent='⚠ não salvou';if(!saveErr){saveErr=true;console.error('gravação',e);lastEvt=`${hm()} Não consegui gravar o aprendizado: ${String(e&&e.message||e).slice(0,90)}.`}}}
 function loadState(){try{const st=JSON.parse(localStorage.getItem('mesa-state')||'null');if(!st||st.v!==1)return;const same=Math.abs((st.lim||0)-CFG.lim)<1e-6&&(st.tr||[]).length===traders.length,MK=['d0','pstop','bal','saved','gain','loss','fees','hist','last','sp','rs','n','w','goal'];
  approved=st.approved||0;rejected=st.rejected||0;swaps=st.swaps||0;passes=st.passes||0;Object.assign(AFF,st.AFF||{});if(same){STAKE=st.STAKE;Object.assign(REC,st.REC||{});TL.push(...(st.TL||[]));EQ.push(...(st.EQ||[]));Object.assign(SYMR,st.SYMR||{})}
  (st.STR||[]).forEach(x=>{const s0=STR.find(y=>y.n===x.n);if(s0)Object.assign(s0,{pnl:x.pnl,tr:x.tr,w:x.w,ok:Array.isArray(x.ok)?x.ok:[],no:Array.isArray(x.no)?x.no:[]})});
