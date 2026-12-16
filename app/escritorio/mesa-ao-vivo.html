@@ -449,7 +449,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='31.4';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='31.5';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // no app ARK Trader (servidor local), a Binance e o Ollama passam pelo próprio app
 async function detectApp(){if(location.protocol==='file:'||!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))return;
  APPST='fail';try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4000),r=await fetch('/api/status',{cache:'no-store',signal:ac.signal});clearTimeout(to);if(!r.ok)return;const j=await r.json().catch(()=>({}));
@@ -469,7 +469,9 @@ const pctS=v=>fmt(v,v<1?1:1).replace(',0','')+'%';
 let CFG={...DEF};try{const sv=JSON.parse(localStorage.getItem('mesa-cfg')||'null');if(sv){CFG={...DEF,...sv};if(sv.cap&&!sv.lim)CFG.lim=sv.cap*traders.length;delete CFG.cap}}catch(e){}
 if(CFG.agr===undefined)CFG.agr=true;if(CFG.meta===undefined){CFG.meta=30;try{localStorage.setItem('mesa-cfg',JSON.stringify(CFG))}catch(e){}}if(CFG.rec===undefined)CFG.rec=true;
 const REC={n:0,v:0,max:0};const EDGE=2,HMAX=30;// v31.1: o movimento esperado no tempo segurado precisa ser 2x a taxa de ida e volta (0,2%), segurando até 30 min
-function needHold(sym){const v=volOf(sym);if(!(v>0))return null;const m=Math.pow(EDGE*2*FEE/v,2);return m<=HMAX?Math.max(3,m)*60:null}
+// v31.5: a diferença entre comprar e vender (spread) também é custo, como a taxa; acima de 0,2% ninguém compra
+const SPMAX=.002,sprOf=sym=>(M[sym]&&M[sym].spr)||0,wide=sym=>sprOf(sym)>SPMAX;
+function needHold(sym){const v=volOf(sym);if(!(v>0)||wide(sym))return null;const m=Math.pow(EDGE*(2*FEE+sprOf(sym))/v,2);return m<=HMAX?Math.max(3,m)*60:null}
 const volOf=sym=>{const c=M[sym]&&M[sym].candles;if(!c||c.length<5)return 0;const z=c.slice(-10);return z.reduce((s,x)=>s+(x.h-x.l)/x.c,0)/z.length};const mom=sym=>{const c=M[sym]&&M[sym].candles;if(!c||c.length<6)return 0;return c[c.length-1].c/c[c.length-6].c-1};
 let STAKE=CFG.lim/traders.length,paused=false,waiting=true,dayStop=false;
 function saveCfg(){try{localStorage.setItem('mesa-cfg',JSON.stringify(CFG))}catch(e){}}
@@ -492,7 +494,7 @@ function sortTop(){Object.values(M).forEach(m=>m.ch=(m.price/m.open24-1)*100);TO
 async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 function applyTickers(arr){
  arr.forEach(t=>{if(!t.symbol.endsWith('USDT'))return;const b=t.symbol.slice(0,-4);if(STABLE.has(b)||/(UP|DOWN|BULL|BEAR)$/.test(b))return;
-  const qv=+t.quoteVolume;if(qv<3e6&&!M[b]&&!traders.some(e=>e.pos&&e.pos.sym===b))return;const m=M[b]||(M[b]={s:b,to:null,candles:[]});m.qv=qv;m.open24=+t.openPrice;if(!m.candles.length)m.price=+t.lastPrice});
+  const qv=+t.quoteVolume;if(qv<3e6&&!M[b]&&!traders.some(e=>e.pos&&e.pos.sym===b))return;const m=M[b]||(M[b]={s:b,to:null,candles:[]});m.qv=qv;{const b0=+t.bidPrice,a0=+t.askPrice;if(b0>0&&a0>=b0){const x=a0/b0-1;m.spr=m.spr>=0?m.spr*.7+x*.3:x}}m.open24=+t.openPrice;if(!m.candles.length)m.price=+t.lastPrice});
  sortTop()}
 async function loadKlines(b){try{const k=await getJSON(`${API}/api/v3/klines?symbol=${b}USDT&interval=1m&limit=40`);M[b].candles=k.map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));M[b].price=M[b].candles[M[b].candles.length-1].c}catch(e){}}
 function sub(b){if(ws&&ws.readyState===1)ws.send(JSON.stringify({method:'SUBSCRIBE',params:[b.toLowerCase()+'usdt@kline_1m'],id:wsId++}))}
@@ -626,11 +628,12 @@ function stepTrader(e,dt){
   if(fall||T-e.pos.t0>=e.pos.hold||r>=ARMS.take[e.pos.ti]/100||r<=-ARMS.stop[e.pos.si]/100){if(DM.on&&e.pos.demo)demoSell(e,r);else close(e,r)}return}
  if(waiting||paused||dayStop||e.stopped)return;if((e.cool||0)>Date.now()){e.why=`esfriando a cabeça depois de 3 perdas seguidas (volta ${new Date(e.cool).toTimeString().slice(0,5)})`;return}if(e.state!=='sit'){e.why='de pé, conversando';return}
  e.wait-=dt;if(e.wait>0)return;
- let sym=e.coins[e.k++%e.coins.length];if(mom(sym)<-.002){const best=[...e.coins].filter(b=>M[b]&&M[b].candles.length).sort((a,b)=>mom(b)-mom(a))[0];if(best&&mom(best)>0)sym=best;else{e.why=`evitando queda (${sym} ${fmt(mom(sym)*100,2)}%)`;e.wait=CFG.agr?1:3;return}}
+ let sym=e.coins[e.k++%e.coins.length];if(mom(sym)<-.002){const best=[...e.coins].filter(b=>M[b]&&M[b].candles.length&&!wide(b)).sort((a,b)=>mom(b)-mom(a))[0];if(best&&mom(best)>0)sym=best;else{e.why=`evitando queda (${sym} ${fmt(mom(sym)*100,2)}%)`;e.wait=CFG.agr?1:3;return}}
  const m=M[sym];if(!m||!m.candles.length){e.why='sem preço de '+sym;e.wait=2;return}
  {const hs=hourScore(e,brT(Date.now()).h);{const was=e.avoid;e.avoid=(hs.ok&&hs.sc<(adoptedHour(e)?-.3:-.6))||e.skipH===brT(Date.now()).h;if(e.avoid&&!was&&e.skipH!==brT(Date.now()).h)evt('hora',e,{hora:brT(Date.now()).h})}if(e.avoid&&!CFG.agr){e.why='evitando este horário (costuma dar prejuízo)';e.wait=20;return}}
  maybeTest(e);
  const cs=m.candles,lc=cs[cs.length-1],pc=cs[cs.length-2],vol=volOf(sym),nh=needHold(sym);// v31.4: só entra com sinal da estratégia; vela verde solta perdia a taxa e contava como teste dela
+ if(wide(sym)){e.why=`${sym} está cara para entrar e sair (${fmt(sprOf(sym)*100,2)}% de diferença entre compra e venda)`;e.wait=CFG.agr?.7:3;return}
  if(nh==null){e.why=`${sym} mexe pouco (${fmt(vol*100,2)}%/min): levaria mais de ${HMAX} min para pagar ${EDGE}x a taxa`;e.wait=CFG.agr?.7:3;return}
  {const bl=(e.blk||{})[sym];if(bl>Date.now()){e.why=`não entra mais em ${sym} até ${new Date(bl).toTimeString().slice(0,5)} (perdeu 2 vezes nela)`;e.wait=1;return}
   const c15=cs.length>=16?cs[cs.length-16]:null,up15=c15?(lc.c/c15.c-1)*100:0;if(up15>3||(m.ch||0)>25){e.why=`${sym} já disparou (${up15>3?'+'+fmt(up15,1)+'% em 15 min':'+'+fmt(m.ch,0)+'% no dia'}): não vai correr atrás`;e.wait=1;return}}
@@ -699,8 +702,8 @@ function flash(el){el.classList.remove('flash');void el.offsetWidth;el.classList
 const passLog=[],T0=Date.now();
 function scout(){
  const idle=traders.filter(e=>!e.stopped&&!e.pos&&Date.now()-(e.lastBuy||T0)>10*60000);
- const hot=TOP.find(c=>c.ch>=(idle.length?5:12)&&c.ch<=25&&!c.to&&!traders.some(t=>t.coins.includes(c.s))&&c.candles!==undefined&&(!LIVE||c.qv>5e6));if(!hot)return;
- let best=null;traders.forEach(e=>e.coins.forEach((sym,ix)=>{if(ix===0||(e.pos&&e.pos.sym===sym)||(M[sym].at&&T-M[sym].at<90))return;const sc=(idle.includes(e)?-1e6:0)+e.q.n*50+(e.cp[sym]?e.cp[sym].p:0)+(M[sym].ch||0);if(!best||sc<best.sc)best={e,sym,sc}}));
+ const hot=TOP.find(c=>c.ch>=(idle.length?5:12)&&c.ch<=25&&!c.to&&!traders.some(t=>t.coins.includes(c.s))&&c.candles!==undefined&&!wide(c.s)&&(!LIVE||c.qv>5e6));if(!hot)return;
+ let best=null;traders.forEach(e=>e.coins.forEach((sym,ix)=>{if(ix===0||(e.pos&&e.pos.sym===sym)||(M[sym].at&&T-M[sym].at<90))return;const sc=(idle.includes(e)?-1e6:0)+(wide(sym)?-5e5:0)+e.q.n*50+(e.cp[sym]?e.cp[sym].p:0)+(M[sym].ch||0);if(!best||sc<best.sc)best={e,sym,sc}}));
  if(!best)return;const {e,sym}=best;M[sym].to=null;e.coins[e.coins.indexOf(sym)]=hot.s;hot.to=e;hot.at=T;passes++;
  if(LIVE){unsub(sym);loadKlines(hot.s).then(()=>sub(hot.s))}wantHist(hot.s);
  const msg=`${hm()} Bia viu ${hot.s} +${fmt(hot.ch,1)}% no dia e passou para ${e.p.name} no lugar de ${sym}${idle.includes(e)?' (ele estava parado sem moeda boa)':''}.`;
@@ -1391,10 +1394,10 @@ function robStep(r,dt){
   const cs=m.candles,lc=cs[cs.length-1],c15=cs[Math.max(0,cs.length-16)];if(lc&&c15&&(lc.c/c15.o-1)*100>3||(m.ch||0)>25){st.disp++;continue}
   if(robSig(r.s,sym))hit=sym}
  r.k++;
- if(!hit){r.why=st.vol===n?`moedas paradas demais (levariam mais de ${HMAX} min para pagar ${EDGE}x a taxa)`:st.sem===n?'sem preço das moedas':st.blk+st.disp===n?'moedas bloqueadas ou que já dispararam':`esperando o sinal de ${r.s.n}`;return}
+ if(!hit){r.why=st.vol===n?`moedas paradas ou caras demais (levariam mais de ${HMAX} min para pagar ${EDGE}x a taxa)`:st.sem===n?'sem preço das moedas':st.blk+st.disp===n?'moedas bloqueadas ou que já dispararam':`esperando o sinal de ${r.s.n}`;return}
  const m=M[hit],fr=r.q.phase==='aprovada'?.5:r.q.phase==='validação'?.25:.1,amt=r.bal*fr;
- r.pos={id:++RPID,sym:hit,entry:m.price,t0:T,amt,f:amt*FEE,hold:Math.min(HMAX*60*1.25,(needHold(hit)||HMAX*60)*(1+Math.random()*.5))};r.why='comprado em '+hit;
- for(let c=0;c<NG;c++)if(!r.gp[c])r.gp[c]={sym:hit,entry:m.price,t0:T,hold:r.pos.hold}}
+ r.pos={id:++RPID,sym:hit,entry:m.price*(1+sprOf(hit)),t0:T,amt,f:amt*FEE,hold:Math.min(HMAX*60*1.25,(needHold(hit)||HMAX*60)*(1+Math.random()*.5))};r.why='comprado em '+hit;
+ for(let c=0;c<NG;c++)if(!r.gp[c])r.gp[c]={sym:hit,entry:r.pos.entry,t0:T,hold:r.pos.hold}}
 let RPID=0;
 let robAcc=0;
 function robTick(dt){robAcc+=dt;if(robAcc<.5)return;const d=robAcc;robAcc=0;const t0=performance.now();ROBS.forEach(r=>{try{robStep(r,d)}catch(x){}});RPERF.ms+=performance.now()-t0;RPERF.n++}
