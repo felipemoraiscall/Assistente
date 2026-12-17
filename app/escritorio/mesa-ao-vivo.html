@@ -83,6 +83,7 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .modal .mbox{max-height:94%;overflow:auto}
 .mbox.ctm{width:min(96%,760px)}.ctm #c-sum{font-weight:700;font-size:15px}.ctm #c-sum.up,.ctm li .up{color:#4fd17f}.ctm #c-sum.dn,.ctm li .dn{color:#ff6a5c}.cttb{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:4px}.cttb th,.cttb td{border:1px solid #4a372b;padding:2px 4px;text-align:center}.cttb th{color:var(--mut);font-weight:700}.cttb td b,.cttb td small{display:block}.cttb td.use{outline:2px solid #f0b90b;outline-offset:-2px;background:#3a2c23}.cttb .up{color:#4fd17f}.cttb .dn{color:#ff6a5c}
 .bnctl{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;align-items:center}.bnctl select,.bnctl input[type=number]{background:#2d221c;color:var(--ink);border:1px solid #4a372b;border-radius:5px;padding:2px 4px;width:auto}.bnctl input[type=number]{width:4.5em}.bnctl input[type=range]{accent-color:#f0b90b;vertical-align:middle}.bnm #b-sum{font-weight:700}.bnm #b-sum.up{color:#4fd17f}.bnm #b-sum.dn{color:#ff6a5c}
+.pan.binp[hidden],.pan[hidden]{display:none!important}body.bin .wait{display:none!important}.binp.ops .bnr{border:0;padding:0;font-size:1em}.binp .bnr{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;font-size:.92em;overflow:hidden;border-left:1px solid #4a372b;padding-left:calc(var(--u) * 2.5)}.binp .bnr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.binp .bnr .up{color:#4fd17f}.binp .bnr .dn{color:#ff6a5c}.binp .who{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.binp.boss ol{margin:0;padding:0;list-style:none;display:grid;gap:1px}.binp.boss li{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}.binp.boss .big.up{color:#4fd17f}.binp.boss .big.dn{color:#ff6a5c}.binp.boss .soc{color:var(--mut);font-size:.9em}.binp.ctl .bnctl{font-size:1em;gap:4px 8px}.binp.ctl .bnctl select,.binp.ctl .bnctl input[type=number]{font-size:1em;padding:0 2px}.binp.ctl .bnctl input[type=range]{width:7em}.bnb button{flex:1;font-weight:800;background:#2d221c;border:1px solid #6a5242}#b-up{color:#4fd17f}#b-dn{color:#ff6a5c}.bnme{display:grid;gap:1px;flex:1;min-height:0;overflow:hidden}.bnme .up{color:#4fd17f}.bnme .dn{color:#ff6a5c}.bnme .now{color:#f0b90b}
 .mbox.strs{width:min(94%,640px);max-height:92%;grid-template-rows:auto auto 1fr auto auto}.strs ol{margin:0;padding:0;list-style:none;overflow:auto;display:grid;gap:6px;min-height:0}.strs li{background:#2d221c;border-radius:6px;padding:5px 8px;font-size:13px;display:grid;gap:1px}.strs li b{font-size:13.5px}.strs li .st{font-weight:700;font-size:12px}.strs .ok{color:#4fd17f}.strs .no{color:#ff6a5c}.strs .now{color:#f0b90b}.strs details{font-size:12.5px;color:var(--mut)}.strs details li{background:none;padding:0 0 0 2px;display:list-item;list-style:disc inside}
 .wait{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:7;pointer-events:auto;background:#1b130fee;border:2px solid #f0b90b;border-radius:10px;padding:12px 16px;display:grid;gap:8px;text-align:center;color:var(--ink);font:14px/1.35 "Nunito Sans",sans-serif;box-shadow:0 6px 20px #0008}.wait[hidden]{display:none}.wait b{font:700 20px "Pixelify Sans",monospace;color:#f0b90b}.wait div{display:flex;gap:8px;justify-content:center}.wait button{min-height:40px;padding:0 14px;border:0;border-radius:8px;font:700 14px "Nunito Sans",sans-serif;cursor:pointer;background:#3a2c23;color:var(--ink)}.wait button.pri{background:#f0b90b;color:#1b120d}
 .iast{display:flex;justify-content:space-between;gap:4px;align-items:baseline;font-size:.85em;color:var(--mut);white-space:nowrap;flex:none}.iast span{overflow:hidden;text-overflow:ellipsis;min-width:0}.iast .ok{color:#4fd17f}.iast .fb{color:#e8c547}
@@ -106,7 +107,7 @@ h1 .ver{font:700 14px 'Pixelify Sans',monospace;color:#1b120d;background:#f0b90b
 <header>
 <h1>ARK <b>Trader</b> <small id="ver" class="ver"></small></h1>
 <div class="tick" aria-label="Cotações"><div class="run" id="run"></div></div>
-<button id="b-bin" class="voz" type="button" title="Modo opções binárias: teste com dinheiro de mentira e preço real">🎲 Binárias</button>
+<button id="b-bin" class="voz" type="button" title="Trocar o escritório para opções binárias (dinheiro de mentira, preço real)">🎲 Binárias</button>
 <button id="b-pix" class="voz" type="button" title="Sacar lucro por Pix na Binance">💸 Sacar</button>
 <button id="b-mic" class="voz" type="button" title="Falar com a equipe (ex.: Bia, me passa um relatório)">🎤 Falar</button>
 <button id="b-voz" class="voz" type="button" aria-pressed="true">🔊 Voz</button>
@@ -176,13 +177,11 @@ h1 .ver{font:700 14px 'Pixelify Sans',monospace;color:#1b120d;background:#f0b90b
 <div class="row"><button id="c-close" type="button">Fechar</button></div>
 </div></div>
 <div class="modal" id="modal8" role="dialog" aria-modal="true" aria-labelledby="b-t"><div class="mbox strs ctm bnm">
-<h3 id="b-t">🎲 Opções binárias · teste simulado</h3>
+<h3 id="b-t">📊 Opções binárias · tabela completa</h3>
 <p id="b-sum"></p>
-<div class="bnctl"><label>Moeda <select id="b-coin"></select></label><label>Expira em <select id="b-exp"></select></label><label>Valor US$ <input id="b-stk" type="number" min="1" max="100" step="1" value="10"></label><label>Payout <input id="b-pay" type="range" min="70" max="95" step="1" value="85"> <b id="b-payv">85%</b></label></div>
-<div class="row"><button id="b-up" type="button" class="pri">▲ Sobe</button><button id="b-dn" type="button" class="pri">▼ Desce</button><button id="b-past" type="button">Medir no passado</button></div>
 <ol id="b-list"></ol>
 <p class="mut">Nenhuma ordem é enviada a nenhuma plataforma: é dinheiro de mentira com o preço real da Binance. Empate (mesmo preço) devolve o valor.</p>
-<div class="row"><button id="b-close" type="button">Fechar</button></div>
+<div class="row"><button id="b-past" type="button">Medir no passado</button><button id="b-close" type="button">Fechar</button></div>
 </div></div>
 <div class="modal" id="modal6" role="dialog" aria-modal="true" aria-labelledby="e-t"><div class="mbox strs">
 <h3 id="e-t">Evolução dia a dia</h3>
@@ -469,7 +468,7 @@ const brl=v=>(v<0?'−':'+')+'R$ '+fmt(Math.abs(v),2);
 const rs=v=>'R$ '+fmt(v,2);
 const price=v=>'US$ '+(v>=1000?fmt(v,0):v>=1?fmt(v,2):v>=.01?fmt(v,4):v.toLocaleString('pt-BR',{maximumSignificantDigits:4}));
 const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const PAGE_V='32.5';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
+const PAGE_V='32.6';let API='https://data-api.binance.vision',WSS='wss://data-stream.binance.vision/ws',APP=false,APPV='',APPST='na',liveErr='';
 // v32: recomeço pedido pelo Felipe. Zera só o dinheiro e as tabelas de operações; o aprendizado (estratégias, fases, ajustes, horários, fantasmas) e o quadro de evolução ficam. Cópia do que havia em mesa-bak-v31.
 try{if(!localStorage.getItem('mesa-v32')){const g=k=>localStorage.getItem(k),bak={};['mesa-state','mesa-rob','mesa-evo','mesa-dia'].forEach(k=>{bak[k]=g(k)});
  try{localStorage.setItem('mesa-bak-v31',JSON.stringify({t:Date.now(),bak}))}catch(x){}
@@ -1568,71 +1567,114 @@ function renderCT(){const m=CTS.m,eq=ctEq(m,ctPx),r=eq-CT.CAP,net=ctNet(m),L=$('
  L.replaceChildren(...out)}
 self.__ct={CT,S:()=>CTS,ctEq,ctTxt,ctRun,ctSave,renderCT};
 setInterval(()=>{const b=document.getElementById('b-ct');if(b&&CTS.reg!=null){const eq=ctEq(CTS.m,ctPx);b.textContent='💼 '+fmt(eq,0);b.style.color=eq>=CT.CAP?'#4fd17f':'#ff6a5c'}},5000);
-// ---------- v32.5: modo opções binárias (só simulação: US$ 1.000 de mentira, preços reais de 1 minuto da Binance; nunca manda ordem) ----------
-// Aposta: "sobe" ou "desce" em X minutos. Acertou: ganha valor × payout. Errou: perde o valor todo. Empate devolve.
-// Para empatar no longo prazo é preciso acertar 1/(1+payout): 55,6% com 80%, 54,1% com 85%, 52,6% com 90%.
-// Robôs apostam a cada vela de 1 minuto fechada, com 5 regras, em cada moeda e em cada expiração. O acerto não depende do payout,
-// então o resultado é recalculado na hora para o payout escolhido. Pensado para crescer: outros mercados (ex.: ações) entram como novas moedas em BN.MK.
-const BN={CAP:1000,MK:{BTC:'BTCUSDT',ETH:'ETHUSDT'},EXP:[1,5,15],STR:[
+// ---------- v32.6: modo opções binárias (só simulação: dinheiro de mentira, preços reais de 1 minuto da Binance; nunca manda ordem) ----------
+// O botão 🎲 Binárias troca o escritório inteiro: os 4 traders passam a apostar "sobe/desce" em BTC e ETH a cada minuto, cada um com uma regra,
+// o Relatório e o Meu painel viram os de binárias. 📈 Cripto volta. A mesa de cripto continua rodando por trás.
+// Acertou: ganha valor × payout. Errou: perde o valor todo. Empate devolve. Para empatar é preciso acertar 1/(1+payout).
+// O acerto não depende do payout: trocar o payout recalcula o saldo na hora. Novos mercados (ex.: ações) entram em BN.MK.
+const BN={CAP:1000,STK:10,MK:{BTC:'BTCUSDT',ETH:'ETHUSDT'},EXP:[1,5,15],STR:[
  {k:'seg',n:'Segue a vela',d:'a última vela de 1 minuto subiu → aposta que sobe (e o contrário)'},
  {k:'con',n:'Contra a vela',d:'a última vela subiu → aposta que desce'},
- {k:'med',n:'Média de 20',d:'preço acima da média dos últimos 20 minutos → sobe'},
  {k:'rsi',n:'RSI 14 (exagero)',d:'só aposta quando o preço esticou demais: RSI abaixo de 30 → sobe, acima de 70 → desce'},
- {k:'cc',n:'Cara ou coroa',d:'sorteio, para comparar: é o que dá chutar'}]};
-const bnBE=p=>1/(1+p/100);// acerto mínimo para empatar
-function bnNew(){const r={};for(const c in BN.MK)BN.EXP.forEach(e=>BN.STR.forEach(s=>r[c+'|'+e+'|'+s.k]=[0,0,0]));return {v:1,pay:85,exp:5,coin:'BTC',stk:10,t0:0,last:{},rob:r,man:[],past:null}}
+ {k:'best',n:'Copia o melhor',d:'a cada minuto usa a regra que está acertando mais ao vivo (com 50 apostas ou mais)'},
+ {k:'med',n:'Média de 20',d:'preço acima da média dos últimos 20 minutos → sobe'},
+ {k:'cc',n:'Cara ou coroa',d:'sorteio, para comparar: é o que dá chutar'}],WHO:['seg','con','rsi','best']};// regra de cada trader, na ordem Léo, Kaio, Carla, Tales
+const bnBE=p=>1/(1+p/100);
+function bnNew(){const r={};for(const c in BN.MK)BN.EXP.forEach(e=>BN.STR.forEach(s=>r[c+'|'+e+'|'+s.k]=[0,0,0]));return {v:1,pay:85,exp:5,coin:'BTC',stk:10,t0:0,last:{},rob:r,man:[],past:null,rec:{},mode:'cripto'}}
 var BNS=bnNew(),bnErr='',bnBusy=false;
 try{const z=JSON.parse(localStorage.getItem('mesa-bin')||'null');if(z&&z.v===1&&z.rob){BNS=Object.assign(bnNew(),z);const n=bnNew().rob;for(const k in n)if(!BNS.rob[k])BNS.rob[k]=n[k]}}catch(x){}
 function bnSave(){try{localStorage.setItem('mesa-bin',JSON.stringify(BNS))}catch(x){}}
 async function bnK(sym,limit,end){const a=await getJSON(`${API}/api/v3/klines?symbol=${sym}&interval=1m&limit=${limit}${end?'&endTime='+end:''}`);const k={t:[],o:[],c:[]};(a||[]).forEach(x=>{k.t.push(+x[0]);k.o.push(+x[1]);k.c.push(+x[4])});return k}
 function bnRsi(c,n=14){const r=new Array(c.length).fill(50);if(c.length<=n)return r;let au=0,ad=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)au+=d;else ad-=d}au/=n;ad/=n;r[n]=100-100/(1+au/Math.max(ad,1e-12));
  for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];au=(au*(n-1)+(d>0?d:0))/n;ad=(ad*(n-1)+(d<0?-d:0))/n;r[i]=100-100/(1+au/Math.max(ad,1e-12))}return r}
-// sinal de cada regra na vela i: 1 = sobe, -1 = desce, 0 = não aposta
 function bnSig(k,i,rs,sk){if(i<20)return 0;const c=k.c,s=Math.sign;switch(sk){case 'seg':return s(c[i]-k.o[i]);case 'con':return -s(c[i]-k.o[i]);
  case 'med':{let m=0;for(let j=i-19;j<=i;j++)m+=c[j];return s(c[i]-m/20)}case 'rsi':return rs[i]<30?1:rs[i]>70?-1:0;case 'cc':return ((Math.floor(k.t[i]/6e4)*2654435761)>>>0)%2?1:-1}return 0}
+// regra com mais acerto ao vivo nesta moeda e tempo (mínimo 100 apostas); null = ainda nenhuma
+function bnBest(R,c,E){let b=null,ba=0;for(const s of BN.STR){if(s.k==='best')continue;const x=R[c+'|'+E+'|'+s.k];if(!x)continue;const n=x[0]+x[1];if(n>=50&&x[0]/n>ba){ba=x[0]/n;b=s.k}}return b}
 // passa pelas velas fechadas: para cada vela j, fecha a aposta feita E minutos antes (vela j−E) com o preço de fechamento de j
-function bnEval(k,from,add){const rs=bnRsi(k.c);for(let j=0;j<k.t.length;j++)for(const E of BN.EXP){const i=j-E;if(i<20||k.t[j]<=from.done||k.t[i]<from.t0)continue;
- const f=Math.sign(k.c[j]-k.c[i]);for(const s of BN.STR){const g=bnSig(k,i,rs,s.k);if(!g)continue;add(E,s.k,f===0?2:f===g?0:1)}}}
-async function bnRun(){if(bnBusy)return;bnBusy=true;const now=Date.now(),closed=Math.floor(now/6e4)*6e4-6e4;
- try{if(!BNS.t0)BNS.t0=closed+6e4;// começa agora: nenhuma aposta no passado entra na conta
+function bnEval(k,from,add,best){const rs=bnRsi(k.c);for(let j=0;j<k.t.length;j++)for(const E of BN.EXP){const i=j-E;if(i<20||k.t[j]<=from.done||k.t[i]<from.t0)continue;
+ const f=Math.sign(k.c[j]-k.c[i]);for(const s of BN.STR){const sk=s.k==='best'?best&&best(E):s.k;if(!sk)continue;const g=bnSig(k,i,rs,sk);if(!g)continue;add(E,s.k,f===0?2:f===g?0:1,{d:g,p0:k.c[i],p1:k.c[j],t:k.t[j]+6e4,via:s.k==='best'?sk:''})}}}
+async function bnRun(){if(bnBusy)return;bnBusy=true;const now=Date.now(),closed=Math.floor(now/6e4)*6e4-6e4,gain={};
+ try{if(!BNS.t0)BNS.t0=closed+6e4;// começa agora: nenhuma aposta do passado entra na conta
   for(const c in BN.MK){const k=await bnK(BN.MK[c],120);while(k.t.length&&k.t[k.t.length-1]>closed){k.t.pop();k.o.pop();k.c.pop()}
-   bnEval(k,{t0:BNS.t0,done:BNS.last[c]||0},(E,sk,r)=>BNS.rob[c+'|'+E+'|'+sk][r]++);if(k.t.length)BNS.last[c]=k.t[k.t.length-1]}
-  await bnSettle();bnErr='';bnSave()}catch(x){bnErr=String(x&&x.message||x).slice(0,80)}finally{bnBusy=false}}
+   bnEval(k,{t0:BNS.t0,done:BNS.last[c]||0},(E,sk,r,x)=>{BNS.rob[c+'|'+E+'|'+sk][r]++;if(BN.WHO.includes(sk)){const L=(BNS.rec[sk]=BNS.rec[sk]||[]);L.push({c,E,r,d:x.d,p0:x.p0,p1:x.p1,t:x.t,via:x.via});
+     if(E===BNS.exp&&r<2)gain[sk]=(gain[sk]||0)+(r===0?BNS.stk*BNS.pay/100:-BNS.stk)}},E=>bnBest(BNS.rob,c,E));if(k.t.length)BNS.last[c]=k.t[k.t.length-1]}
+  for(const sk in BNS.rec){const L=BNS.rec[sk];L.sort((a,b)=>b.t-a.t);if(L.length>90)L.length=90}
+  await bnSettle();bnErr='';bnSave();if(BNS.mode==='bin')BN.WHO.forEach((sk,i)=>{const e=traders[i],g=gain[sk];if(e&&g)bnFloat(e,g)})}catch(x){bnErr=String(x&&x.message||x).slice(0,80)}finally{bnBusy=false}}
+function bnFloat(e,v){const d=document.createElement('div');d.className='pnl '+(v>0?'up':'dn');d.textContent=usdS(v);d.style.left=(e.d.x+16)/W*100+'%';d.style.top=(e.d.y-16)/H*100+'%';ov.appendChild(d);setTimeout(()=>d.remove(),1600)}
 async function bnPrice(c){const a=await getJSON(`${API}/api/v3/ticker/price?symbol=${BN.MK[c]}`);return +a.price}
 async function bnSettle(){const now=Date.now();for(const b of BNS.man){if(b.r!=null||now<b.t1)continue;
  try{let px;if(now-b.t1<20000)px=await bnPrice(b.c);else{const k=await bnK(BN.MK[b.c],1,b.t1);px=k.c[0]}if(!(px>0))continue;b.p1=px;b.r=px===b.p0?2:(px>b.p0)===(b.d>0)?0:1;
-  b.g=b.r===0?b.v*b.pay/100:b.r===1?-b.v:0;lastEvt=`${hm()} Binárias: ${b.c} ${b.d>0?'sobe':'desce'} em ${b.e} min ${b.r===0?'acertou, '+usdS(b.g):b.r===1?'errou, '+usdS(b.g):'empatou (devolvido)'}.`}catch(x){}}}
+  b.g=b.r===0?b.v*b.pay/100:b.r===1?-b.v:0;lastEvt=`${hm()} Binárias: sua aposta ${b.c} ${b.d>0?'sobe':'desce'} em ${b.e} min ${b.r===0?'acertou, '+usdS(b.g):b.r===1?'errou, '+usdS(b.g):'empatou (devolvido)'}.`;if(BNS.mode==='bin'&&b.g)bnFloat(traders[0],b.g)}catch(x){}}}
 async function bnBet(d){const v=Math.max(1,Math.min(100,Math.round(+$('b-stk').value||10)));if(bnCash()<v){bnErr='saldo fictício insuficiente';renderBN();return}
  try{const c=BNS.coin,p0=await bnPrice(c),t=Date.now();BNS.man.unshift({c,d,e:BNS.exp,v,pay:BNS.pay,t0:t,t1:t+BNS.exp*6e4,p0});if(BNS.man.length>200)BNS.man.pop();BNS.stk=v;bnErr='';bnSave();renderBN()}
  catch(x){bnErr='sem preço da Binance ('+String(x&&x.message||x).slice(0,50)+')';renderBN()}}
 const bnNet=()=>BNS.man.reduce((a,b)=>a+(b.g||0),0),bnOpen=()=>BNS.man.filter(b=>b.r==null),bnCash=()=>BN.CAP+bnNet()-bnOpen().reduce((a,b)=>a+b.v,0);
-const bnRes=(w,l,pay,v)=>w*v*pay/100-l*v;// resultado com valor v por aposta
+const bnRes=(w,l,pay,v)=>w*v*pay/100-l*v;
+// números de um trader (regra sk) no tempo escolhido, somando BTC e ETH
+function bnTr(sk){let w=0,l=0,t=0;for(const c in BN.MK){const x=BNS.rob[c+'|'+BNS.exp+'|'+sk];w+=x[0];l+=x[1];t+=x[2]}const n=w+l;return {w,l,t,n,a:n?w/n:0,g:w*BNS.stk*BNS.pay/100,p:l*BNS.stk,net:bnRes(w,l,BNS.pay,BNS.stk)}}
 async function bnPast(){const bt=$('b-past');bt.disabled=true;bt.textContent='Medindo…';const P={};
  try{for(const c in BN.MK){let k={t:[],o:[],c:[]},end=0;for(let p=0;p<3;p++){const a=await bnK(BN.MK[c],1000,end);if(!a.t.length)break;k={t:a.t.concat(k.t),o:a.o.concat(k.o),c:a.c.concat(k.c)};end=a.t[0]-1}
    const closed=Math.floor(Date.now()/6e4)*6e4-6e4;while(k.t.length&&k.t[k.t.length-1]>closed){k.t.pop();k.o.pop();k.c.pop()}
-   bnEval(k,{t0:0,done:0},(E,sk,r)=>{const q=c+'|'+E+'|'+sk;(P[q]=P[q]||[0,0,0])[r]++});P['_'+c]=[k.t[0],k.t[k.t.length-1]]}
+   bnEval(k,{t0:0,done:0},(E,sk,r)=>{const q=c+'|'+E+'|'+sk;(P[q]=P[q]||[0,0,0])[r]++},E=>bnBest(P,c,E));P['_'+c]=[k.t[0],k.t[k.t.length-1]]}
   BNS.past={t:Date.now(),r:P};bnSave()}catch(x){bnErr='não deu para medir ('+String(x&&x.message||x).slice(0,50)+')'}bt.disabled=false;bt.textContent='Medir no passado';renderBN()}
 function bnTable(R){const t=document.createElement('table');t.className='cttb';const hd=document.createElement('tr');hd.append(el('th','regra'),...Object.keys(BN.MK).flatMap(c=>BN.EXP.map(e=>el('th',c+' '+e+' min'))));t.append(hd);const be=bnBE(BNS.pay);
- BN.STR.forEach(s=>{const r=document.createElement('tr'),h=el('th',s.n);h.title=s.d;r.append(h);for(const c in BN.MK)BN.EXP.forEach(E=>{const x=R[c+'|'+E+'|'+s.k]||[0,0,0],n=x[0]+x[1],d=el('td','');
-   if(!n){d.append(el('small','—'));r.append(d);return}const a=x[0]/n,g=bnRes(x[0],x[1],BNS.pay,10);d.append(el('b',fmt(a*100,1)+'%',a>be?'up':'dn'),el('small',`${n} ap. · ${usdS(g)}`));
-   d.title=`${s.n}, ${c}, ${E} min: ${x[0]} acertos, ${x[1]} erros, ${x[2]} empates. Precisa de ${fmt(be*100,1)}% para empatar com payout ${BNS.pay}%. Resultado com US$ 10 por aposta: ${usdS(g)}.`;if(a>be&&n>=200)d.className='use';r.append(d)});t.append(r)});return t}
-function renderBN(){const L=$('b-list'),be=bnBE(BNS.pay),net=bnNet(),done=BNS.man.filter(b=>b.r!=null&&b.r<2),w=done.filter(b=>b.r===0).length,it=(t,x,c)=>{const l=document.createElement('li');l.append(el('b',t),...(Array.isArray(x)?x:[el('span',x,c)]));return l},out=[];
- $('b-payv').textContent=BNS.pay+'%';$('b-sum').textContent=`Saldo fictício: ${usd(BN.CAP+net)} (${usdS(net)}). Com payout de ${BNS.pay}% você precisa acertar ${fmt(be*100,1)}% das apostas só para empatar.${bnErr?' ⚠ '+bnErr:''}`;$('b-sum').className=net>=0?'up':'dn';
- out.push(it('Payout não é chance de acerto',`Payout ${BNS.pay}% quer dizer: acertou, ganha US$ ${fmt(BNS.pay/10,1)} a cada US$ 10; errou, perde os US$ 10 inteiros. Acertando metade (50%), a cada 100 apostas de US$ 10 você ganha ${usd(50*BNS.pay/10)} e perde ${usd(500)}: ${usdS(50*BNS.pay/10-500)}. Para empatar é preciso acertar ${fmt(be*100,1)}% (80% → 55,6% · 85% → 54,1% · 90% → 52,6%). Chutar (cara ou coroa) acerta perto de 50%, então perde sempre no longo prazo.`));
- const op=bnOpen();out.push(it(`Suas apostas · ${done.length} fechadas · acerto ${done.length?fmt(w/done.length*100,1)+'%':'—'} (precisa ${fmt(be*100,1)}%)`,BNS.man.length?BNS.man.slice(0,10).map(b=>{const left=Math.max(0,Math.ceil((b.t1-Date.now())/1000));
-   return el('span',`${b.c} ${b.d>0?'▲ sobe':'▼ desce'} · ${usd(b.v)} · ${b.e} min · payout ${b.pay}% · entrou a ${fmt(b.p0,2)}${b.r==null?` · faltam ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}${typeof ctPx==='function'&&ctPx(b.c)?' · agora '+fmt(ctPx(b.c),2):''}`:` · saiu a ${fmt(b.p1,2)} · ${b.r===0?'acertou '+usdS(b.g):b.r===1?'errou '+usdS(b.g):'empate'}`}`,b.r===0?'up':b.r===1?'dn':'')}):`Nenhuma aposta ainda. Escolha moeda, tempo e valor e clique ▲ Sobe ou ▼ Desce.${op.length?'':''}`));
- const tot=Object.values(BNS.rob).reduce((a,x)=>a+x[0]+x[1],0),li=it(`Robôs ao vivo (desde ${BNS.t0?ctD(BNS.t0):'agora'}) · ${tot} apostas`,`Cada robô aposta US$ 10 de mentira a cada minuto, com uma regra, em cada moeda e tempo. Verde = acertou mais que o necessário para o payout escolhido. Mudar o payout recalcula tudo na hora. Contorno amarelo = passou do empate com 200 apostas ou mais.`);li.append(bnTable(BNS.rob));out.push(li);
+ BN.STR.forEach(s=>{const r=document.createElement('tr'),wi=BN.WHO.indexOf(s.k),h=el('th',s.n+(wi>=0&&traders[wi]?' ('+traders[wi].p.name+')':''));h.title=s.d;r.append(h);for(const c in BN.MK)BN.EXP.forEach(E=>{const x=R[c+'|'+E+'|'+s.k]||[0,0,0],n=x[0]+x[1],d=el('td','');
+   if(!n){d.append(el('small','—'));r.append(d);return}const a=x[0]/n,g=bnRes(x[0],x[1],BNS.pay,BNS.stk);d.append(el('b',fmt(a*100,1)+'%',a>be?'up':'dn'),el('small',`${n} ap. · ${usdS(g)}`));
+   d.title=`${s.n}, ${c}, ${E} min: ${x[0]} acertos, ${x[1]} erros, ${x[2]} empates. Precisa de ${fmt(be*100,1)}% para empatar com payout ${BNS.pay}%. Resultado com ${usd(BNS.stk)} por aposta: ${usdS(g)}.`;if(a>be&&n>=200)d.className='use';r.append(d)});t.append(r)});return t}
+// ---- painéis do modo binárias: ficam por cima dos painéis de cripto, nas mesmas posições ----
+const BUI=traders.map((e,i)=>{const p=mk('pan wide binp',null,e.p.col);['left','top','width','height'].forEach(k=>p.style[k]=e.pan.style[k]);p.hidden=true;const s=BN.STR.find(x=>x.k===BN.WHO[i]);
+ p.innerHTML='<div class="lc"><div class="ph"><span></span><em></em></div><div class="who"></div><dl><dt>Saldo</dt><dd></dd><dt>Apostas</dt><dd></dd><dt>Acerto</dt><dd></dd><dt>Ganhou</dt><dd class="up"></dd><dt>Perdeu</dt><dd class="dn"></dd></dl><div class="hist"></div><div class="last"></div></div><div class="bnr"></div>';
+ const sp=p.querySelector('.ph span');sp.textContent=e.p.name+' ';sp.append(el('small',s.n,'pers'));p.querySelector('.who').textContent=s.d;p.title=`${e.p.name} · ${s.n}: ${s.d}. Aposta ${usd(BN.STK)} de mentira em BTC e ETH a cada minuto.`;
+ const dd=p.querySelectorAll('dd');return {e,p,sk:s.k,st:p.querySelector('.ph em'),bal:dd[0],n:dd[1],a:dd[2],g:dd[3],l:dd[4],hist:p.querySelector('.hist'),last:p.querySelector('.last'),rec:p.querySelector('.bnr')}});
+const brp=mk('pan boss binp',null,'#e8c547');['left','top','width','height'].forEach(k=>brp.style[k]=rp.style[k]);brp.hidden=true;
+brp.innerHTML='<div class="ph"><span>Relatório binárias</span><span><button type="button" id="b-tab" class="lnk chst" title="Tabela completa: todas as regras, moedas e tempos, e o teste no passado">📊 tabela</button></span></div><div class="who"></div><div class="big"></div><div class="res"></div><ol></ol><div class="soc"></div>';
+const bcp=mk('pan ctl binp',null,'#e8794f');['left','top','width','height'].forEach(k=>bcp.style[k]=cp.style[k]);bcp.hidden=true;
+bcp.innerHTML=`<div class="ph"><span>Meu painel · binárias</span><small class="eng">simulado</small></div>
+<div class="bnctl"><label>Moeda <select id="b-coin"></select></label><label>Expira <select id="b-exp"></select></label><label>US$ <input id="b-stk" type="number" min="1" max="100" step="1" value="10"></label></div>
+<div class="bnctl"><label>Payout <input id="b-pay" type="range" min="70" max="95" step="1" value="85"> <b id="b-payv">85%</b></label></div>
+<div class="btns bnb"><button id="b-up" type="button">▲ Sobe</button><button id="b-dn" type="button">▼ Desce</button></div><div id="b-me" class="bnme"></div>
+<div class="btns"><button id="b-back" type="button">📈 Voltar para cripto</button></div>`;
+function bnMode(m){BNS.mode=m;bnSave();const on=m==='bin';document.body.classList.toggle('bin',on);BUI.forEach(u=>{u.p.hidden=!on;u.e.pan.hidden=on});brp.hidden=!on;rp.hidden=on;bcp.hidden=!on;cp.hidden=on;if(bop){bop.hidden=!on;try{opsP.hidden=on}catch(x){}}
+ const b=$('b-bin');b.textContent=on?'📈 Cripto':'🎲 Binárias';b.title=on?'Voltar para o escritório de cripto':'Trocar o escritório para opções binárias (dinheiro de mentira, preço real)';
+ BUI.forEach(u=>{const s=BN.STR.find(x=>x.k===u.sk);u.e.plate.textContent=on?s.n:plateTx(u.e)});if(on){lastEvt=`${hm()} Modo binárias: os traders apostam sobe/desce em BTC e ETH a cada minuto, com dinheiro de mentira.`;renderBN()}}
+function renderBN(){const be=bnBE(BNS.pay),now=Date.now(),E=BNS.exp;
+ $('b-payv').textContent=BNS.pay+'%';
+ if(BNS.mode==='bin'){let tot=0,tn=0,tw=0;const rank=[];
+  BUI.forEach(u=>{const x=bnTr(u.sk),bal=BN.CAP+x.net;tot+=bal;tn+=x.n;tw+=x.w;rank.push([u.e.p.name,u.sk,x,bal]);u.bal.textContent=usd(bal);u.bal.className=x.net>=0?'up':'dn';u.n.textContent=x.n+(x.t?' (+'+x.t+' emp.)':'');
+   u.a.textContent=(x.n?fmt(x.a*100,1)+'%':'—')+` (precisa ${fmt(be*100,1)}%)`;u.a.className=x.n?(x.a>be?'up':'dn'):'';u.g.textContent=usdS(x.g);u.l.textContent=usdS(-x.p);
+   const L=(BNS.rec[u.sk]||[]).filter(b=>b.E===E);u.st.textContent=bnErr?'⚠ '+bnErr:x.n?`${E} min · ${x.a>be?'acima':'abaixo'} da linha`:u.sk==='best'?`${E} min · esperando uma regra ter 50 apostas`:`${E} min · esperando a 1ª aposta fechar`;
+   u.hist.replaceChildren(...L.slice(0,24).reverse().map(b=>{const i=document.createElement('i');if(b.r===1)i.className='dn';if(b.r===2)i.style.background='#6a5242';return i}));
+   const b=L[0];u.last.textContent=b?`Última: ${b.c} ${b.d>0?'▲':'▼'} ${b.r===0?'acertou':b.r===1?'errou':'empate'}${b.via?' (usou '+BN.STR.find(s=>s.k===b.via).n+')':''}`:'';
+   u.rec.replaceChildren(el('b','Últimas apostas'),...(L.length?L.slice(0,10).map(b=>el('span',`${ctD(b.t).slice(6)}:${String(new Date(b.t).getMinutes()).padStart(2,'0')} ${b.c} ${b.d>0?'▲ sobe':'▼ desce'} ${fmt(b.p0,2)}→${fmt(b.p1,2)} ${b.r===0?'✓':b.r===1?'✗':'='}`,b.r===0?'up':b.r===1?'dn':'')):[el('span',u.sk==='rsi'?'Só aposta quando o preço estica demais; pode levar alguns minutos.':'A 1ª aposta fecha em '+E+' min.','mut')]))});
+  const r=tot-BN.CAP*BUI.length,B=brp;B.querySelector('.who').textContent=`Payout ${BNS.pay}% · expira em ${E} min · ${usd(BNS.stk)} por aposta`;
+  B.querySelector('.big').textContent=usd(tot);B.querySelector('.big').className='big '+(r>=0?'up':'dn');
+  B.querySelector('.res').textContent=`${usdS(r)} · acerto ${tn?fmt(tw/tn*100,1)+'%':'—'} · precisa ${fmt(be*100,1)}%`;B.querySelector('.res').className='res '+(tn&&tw/tn>be?'up':'dn');
+  B.querySelector('ol').replaceChildren(...rank.sort((a,b)=>b[2].net-a[2].net).map(([nm,sk,x])=>{const l=document.createElement('li');l.title=BN.STR.find(s=>s.k===sk).n;l.append(el('span',nm),el('b',x.n?`${fmt(x.a*100,0)}% ${usdS(x.net)}`:'—',x.n?(x.net>=0?'up':'dn'):''));return l}));
+  B.querySelector('.soc').textContent=`Payout não é chance de acerto: com ${BNS.pay}% ganha ${usd(BNS.stk*BNS.pay/100)} ao acertar e perde ${usd(BNS.stk)} ao errar. Só empata acertando ${fmt(be*100,1)}%.`;
+  if(bop){const A=[];BUI.forEach(u=>(BNS.rec[u.sk]||[]).filter(b=>b.E===E).slice(0,14).forEach(b=>A.push([u.e.p.name,b])));A.sort((a,b)=>b[1].t-a[1].t);bop.querySelector('em').textContent=`${tn} apostas · acerto ${tn?fmt(tw/tn*100,1)+'%':'—'} · empate em ${fmt(be*100,1)}%`;
+   bop.querySelector('.bnr').replaceChildren(...(A.length?A.slice(0,14).map(([nm,b])=>el('span',`${String(new Date(b.t).getHours()).padStart(2,'0')}:${String(new Date(b.t).getMinutes()).padStart(2,'0')} ${nm}: ${b.c} ${b.d>0?'▲ sobe':'▼ desce'} em ${E} min · ${fmt(b.p0,2)} → ${fmt(b.p1,2)} · ${b.r===0?'acertou '+usdS(BNS.stk*BNS.pay/100):b.r===1?'errou '+usdS(-BNS.stk):'empate'}`,b.r===0?'up':b.r===1?'dn':'')):[el('span','Os traders apostam a cada minuto em BTC e ETH. A primeira aposta fecha em '+E+' min.','mut')]))}
+  const net=bnNet(),done=BNS.man.filter(b=>b.r!=null&&b.r<2),w=done.filter(b=>b.r===0).length,op=bnOpen()[0];
+  $('b-me').replaceChildren(el('b',`Seu saldo: ${usd(BN.CAP+net)} (${usdS(net)})`,net>=0?'up':'dn'),el('span',done.length?`${done.length} apostas · acerto ${fmt(w/done.length*100,1)}% (precisa ${fmt(be*100,1)}%)`:'Escolha e clique ▲ Sobe ou ▼ Desce.'),
+   ...(op?[el('span',`Aberta: ${op.c} ${op.d>0?'▲':'▼'} ${usd(op.v)} a ${fmt(op.p0,2)} · faltam ${Math.floor(Math.max(0,op.t1-now)/6e4)}:${String(Math.floor(Math.max(0,op.t1-now)/1000)%60).padStart(2,'0')}`,'now')]:BNS.man[0]&&BNS.man[0].r!=null?[el('span',`Última: ${BNS.man[0].c} ${BNS.man[0].d>0?'▲':'▼'} ${BNS.man[0].r===0?'acertou '+usdS(BNS.man[0].g):BNS.man[0].r===1?'errou '+usdS(BNS.man[0].g):'empate'}`,BNS.man[0].r===0?'up':BNS.man[0].r===1?'dn':'')]:[]))}
+ if(!$('modal8').classList.contains('on'))return;
+ const L=$('b-list'),it=(t,x,c)=>{const l=document.createElement('li');l.append(el('b',t),...(Array.isArray(x)?x:[el('span',x,c)]));return l},out=[];
+ $('b-sum').textContent=`Com payout de ${BNS.pay}% é preciso acertar ${fmt(be*100,1)}% das apostas só para empatar.${bnErr?' ⚠ '+bnErr:''}`;
+ out.push(it('Payout não é chance de acerto',`Payout ${BNS.pay}%: acertou, ganha US$ ${fmt(BNS.pay/10,1)} a cada US$ 10; errou, perde os US$ 10 inteiros. Acertando metade, a cada 100 apostas de US$ 10 você ganha ${usd(50*BNS.pay/10)} e perde ${usd(500)}: ${usdS(50*BNS.pay/10-500)}. Empate: 80% → 55,6% · 85% → 54,1% · 90% → 52,6%.`));
+ {const tot=Object.values(BNS.rob).reduce((a,x)=>a+x[0]+x[1],0),li=it(`Ao vivo (desde ${BNS.t0?ctD(BNS.t0):'agora'}) · ${tot} apostas`,`Cada regra aposta a cada minuto em cada moeda e tempo. Os 4 traders são 4 destas regras; Média de 20 e Cara ou coroa ficam só na tabela, para comparar. Verde = acima da linha de empate. Contorno amarelo = acima da linha com 200 apostas ou mais.`);li.append(bnTable(BNS.rob));out.push(li)}
  if(BNS.past){const P=BNS.past.r,li=it('Passado recente (velas reais de 1 minuto, ~50 horas)',`Mesmas regras nas últimas 3.000 velas de cada moeda (${P._BTC?ctD(P._BTC[0])+' a '+ctD(P._BTC[1]):''}). Medido em ${ctD(BNS.past.t)}.`);li.append(bnTable(P));out.push(li)}
- out.push(it('O que medimos antes (ago a nov/2026, BTC e ETH, ~175 mil velas de 1 minuto)',[el('span','Cara ou coroa, segue a vela, contra a vela e média de 20: acerto entre 47% e 51,5%. Todas perdem com qualquer payout até 90%.','dn'),el('span','RSI 14 (só aposta quando o preço esticou demais): 53% a 56% em 5 e 15 minutos. Fica em cima da linha: empata ou ganha pouco com 85% a 90%, perde com 80%. Em 1 minuto não passa.','mut'),el('span','Atenção: plataforma de binárias usa o preço dela, não o da Binance, e costuma pagar menos em tempos curtos. Vantagem de 1 a 3 pontos some fácil.','mut')]));
- out.push(it('Regulação no Brasil',`A CVM proíbe a oferta de opções binárias no Brasil (Deliberação 598/2018). Plataformas como Deriv são de fora (registro em Malta, Vanuatu, BVI etc.), têm conta demo e API, mas não são autorizadas aqui: se der problema com saque, não há a quem recorrer no Brasil. Aqui é só teste com dinheiro de mentira.`));
+ out.push(it('O que medimos antes (ago a nov/2026, BTC e ETH, ~175 mil velas de 1 minuto)',[el('span','Cara ou coroa, segue a vela, contra a vela e média de 20: acerto entre 47% e 51,5%. Todas perdem com qualquer payout até 90%.','dn'),el('span','RSI 14: 53% a 56% em 5 e 15 minutos. Fica em cima da linha: empata ou ganha pouco com 85% a 90%, perde com 80%. Em 1 minuto não passa.','mut'),el('span','Plataforma de binárias usa o preço dela, não o da Binance, e costuma pagar menos em tempos curtos. Vantagem de 1 a 3 pontos some fácil.','mut')]));
+ out.push(it('Regulação no Brasil','A CVM proíbe a oferta de opções binárias no Brasil (Deliberação 598/2018). Plataformas como a Deriv são de fora (registro em Malta, Vanuatu, BVI etc.), têm conta demo e API, mas não são autorizadas aqui. Aqui é só teste com dinheiro de mentira.'));
  L.replaceChildren(...out)}
 {const cs=$('b-coin'),ex=$('b-exp');Object.keys(BN.MK).forEach(c=>{const o=document.createElement('option');o.value=o.textContent=c;cs.append(o)});BN.EXP.forEach(e=>{const o=document.createElement('option');o.value=e;o.textContent=e+' min';ex.append(o)});
  cs.value=BNS.coin;ex.value=BNS.exp;$('b-pay').value=BNS.pay;$('b-stk').value=BNS.stk;
- cs.addEventListener('change',()=>{BNS.coin=cs.value;bnSave();renderBN()});ex.addEventListener('change',()=>{BNS.exp=+ex.value;bnSave();renderBN()});
+ cs.addEventListener('change',()=>{BNS.coin=cs.value;bnSave();renderBN()});ex.addEventListener('change',()=>{BNS.exp=+ex.value;bnSave();renderBN()});$('b-stk').addEventListener('change',()=>{BNS.stk=Math.max(1,Math.min(100,Math.round(+$('b-stk').value||10)));$('b-stk').value=BNS.stk;bnSave();renderBN()});
  $('b-pay').addEventListener('input',()=>{BNS.pay=+$('b-pay').value;bnSave();renderBN()});$('b-up').addEventListener('click',()=>bnBet(1));$('b-dn').addEventListener('click',()=>bnBet(-1));$('b-past').addEventListener('click',bnPast);
- $('b-bin').addEventListener('click',()=>{$('modal8').classList.add('on');renderBN();$('b-close').focus()});$('b-close').addEventListener('click',()=>$('modal8').classList.remove('on'))}
-setTimeout(bnRun,8000);setInterval(bnRun,60000);setInterval(()=>{if(BNS.man.some(b=>b.r==null&&Date.now()>=b.t1))bnSettle().then(bnSave);if($('modal8').classList.contains('on'))renderBN();const b=$('b-bin'),n=bnNet();if(b){b.textContent='🎲 Binárias'+(BNS.man.length?' '+usdS(n).replace('US$ ','$'):'');b.style.color=!BNS.man.length?'':n>=0?'#4fd17f':'#ff6a5c'}},1000);
-self.__bn={BN,S:()=>BNS,bnEval,bnRun,bnBE,bnRes,renderBN};
+ $('b-bin').addEventListener('click',()=>bnMode(BNS.mode==='bin'?'cripto':'bin'));$('b-back').addEventListener('click',()=>bnMode('cripto'));
+ $('b-tab').addEventListener('click',()=>{$('modal8').classList.add('on');renderBN();$('b-close').focus()});$('b-close').addEventListener('click',()=>$('modal8').classList.remove('on'))}
+let bop=null;setTimeout(()=>{try{bop=mk('pan ops binp',null,'#8cc6c0');['left','top','width','height'].forEach(k=>bop.style[k]=opsP.style[k]);bop.hidden=true;bop.innerHTML='<div class="ph"><span>Apostas ao vivo</span><em></em></div><div class="bnr"></div>'}catch(x){}bnMode(BNS.mode==='bin'?'bin':'cripto')},0);
+setTimeout(bnRun,8000);setInterval(bnRun,60000);setInterval(()=>{if(BNS.man.some(b=>b.r==null&&Date.now()>=b.t1))bnSettle().then(bnSave);if(BNS.mode==='bin'||$('modal8').classList.contains('on'))renderBN()},1000);
+self.__bn={BN,S:()=>BNS,bnEval,bnRun,bnBE,bnRes,renderBN,bnMode};
 // ---------- conta Demo da Binance: ordens de verdade na conta de teste ----------
 var LOWV=0,LOWW=0;var DM={on:false,base:null,rate:0,usdt:0,usdc:0,info:{},err:'',bnb:0};
 async function signed(method,path,params){
